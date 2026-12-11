@@ -27,11 +27,11 @@ export class BotComposerFactory {
     composer.command('profile', (ctx) => c.onProfileCommand(ctx));
 
     composer.action('qty:noop', (ctx) => c.onQtyNoop(ctx));
-    composer.action(/^qty:(inc|dec):(.+):(\d+)$/, (ctx) => c.onQtyStep(ctx));
-    composer.action(/^portion:sel:(.+):(\d+)$/, (ctx) => c.onPortionSelect(ctx));
-    composer.action('cart:checkout', (ctx) => c.onCheckout(ctx));
-    composer.action('checkout:cancel', (ctx) => c.onCheckoutCancel(ctx));
-    composer.action(/^checkout:pay:(balance|cash)$/, (ctx) => c.onCheckoutPay(ctx));
+    composer.action(/^qty:(inc|dec):(.+):(\d+)$/, (ctx) => c.onOrderingClosed(ctx));
+    composer.action(/^portion:sel:(.+):(\d+)$/, (ctx) => c.onOrderingClosed(ctx));
+    composer.action('cart:checkout', (ctx) => c.onOrderingClosed(ctx));
+    composer.action('checkout:cancel', (ctx) => c.onOrderingClosed(ctx));
+    composer.action(/^checkout:pay:(balance|cash)$/, (ctx) => c.onOrderingClosed(ctx));
     composer.action('profile:edit', (ctx) => c.onProfileEdit(ctx));
     composer.action(/^pedit:(name|phone|address|location|lang|password)$/, (ctx) => c.onProfileEditField(ctx));
     composer.action('topup', (ctx) => c.onTopup(ctx));
@@ -80,8 +80,8 @@ export class BotComposerFactory {
     composer.action(/^ord:ph:(\d+)$/, (ctx) => s.onCallCustomer(ctx));
     composer.action(/^ord:set:(.+?):([a-z]+)(?::([a-z]+))?$/, (ctx) => s.onTransition(ctx));
 
-    composer.action(/^offer:accept:(.+)$/, (ctx) => c.onOfferAccept(ctx));
-    composer.action(/^quick:order:(item|combo):([^:]+)(?::(\d+))?$/, (ctx) => c.onQuickOrder(ctx));
+    composer.action(/^offer:accept:(.+)$/, (ctx) => c.onOrderingClosed(ctx));
+    composer.action(/^quick:order:(item|combo):([^:]+)(?::(\d+))?$/, (ctx) => c.onOrderingClosed(ctx));
 
     return composer;
   }

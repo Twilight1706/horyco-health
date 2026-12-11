@@ -29,6 +29,8 @@ export interface ClientDto {
   language: Language;
   role: Role;
   balance: string;
+  /** active | pending (ждёт одобрения админа) | blocked */
+  status?: 'active' | 'pending' | 'blocked';
   createdAt: string;
   ordersCount?: number;
   lastOrderAt?: string | null;

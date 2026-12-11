@@ -10,6 +10,7 @@ import { CombosModule } from '../combos/combos.module';
 import { OffersModule } from '../offers/offers.module';
 import { DepositsModule } from '../deposits/deposits.module';
 import { SettingsModule } from '../settings/settings.module';
+import { TariffsModule } from '../tariffs/tariffs.module';
 import { TelegramNotifier } from './telegram-notifier';
 import { MenuPublishService } from './menu-publish.service';
 import { MenuPublishController } from './menu-publish.controller';
@@ -41,6 +42,7 @@ import { BotConnectorService } from './bot-connector.service';
     forwardRef(() => OffersModule),
     forwardRef(() => DepositsModule),
     SettingsModule,
+    TariffsModule,
   ],
   controllers: [MenuPublishController, TelegramWebhookController],
   providers: [

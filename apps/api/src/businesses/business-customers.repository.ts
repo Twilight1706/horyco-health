@@ -3,6 +3,7 @@ import { EntityTarget } from 'typeorm';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { TransactionalRepository } from '../common/database/transactional-repository';
+import { BusinessCustomerStatus } from '@eatfit/shared';
 import { Money } from '../common/money/money';
 import { BusinessCustomer } from './entities/business-customer.entity';
 
@@ -40,12 +41,62 @@ export class BusinessCustomersRepository extends TransactionalRepository<Busines
   }
 
   /** Регистрация касания клиента (вне денежных операций): создать строку CRM, если её нет. */
-  async ensureExists(businessId: string, clientId: string): Promise<void> {
+  async ensureExists(
+    businessId: string,
+    clientId: string,
+    initialStatus: BusinessCustomerStatus = BusinessCustomerStatus.Active,
+  ): Promise<void> {
     await this.txHost.tx.query(
-      `INSERT INTO business_customers (business_id, client_id)
-       VALUES ($1, $2) ON CONFLICT (business_id, client_id) DO NOTHING`,
-      [businessId, clientId],
+      `INSERT INTO business_customers (business_id, client_id, status)
+       VALUES ($1, $2, $3) ON CONFLICT (business_id, client_id) DO NOTHING`,
+      [businessId, clientId, initialStatus],
     );
+  }
+
+  /** Сменить статус клиента у бизнеса (одобрить / заблокировать). false — клиента нет в CRM. */
+  async setStatus(
+    businessId: string,
+    clientId: string,
+    status: BusinessCustomerStatus,
+  ): Promise<boolean> {
+    const rows: unknown[] = await this.txHost.tx.query(
+      `UPDATE business_customers SET status = $3, updated_at = now()
+       WHERE business_id = $1 AND client_id = $2 RETURNING id`,
+      [businessId, clientId, status],
+    );
+    return rows.length > 0;
+  }
+
+  /**
+   * Полное удаление клиента из бизнеса: заказы (позиции каскадно), движения по балансу,
+   * пополнения, получатели рассылок и строка CRM. Если клиент больше нигде не нужен —
+   * удаляется и сам профиль. Вызывать в транзакции.
+   */
+  async deleteClientData(businessId: string, clientId: string): Promise<void> {
+    const q = (sql: string, params: unknown[]) => this.txHost.tx.query(sql, params);
+    await q(
+      `DELETE FROM offer_recipients
+       WHERE client_id = $1 AND offer_id IN (SELECT id FROM offers WHERE business_id = $2)`,
+      [clientId, businessId],
+    );
+    await q(`DELETE FROM balance_transactions WHERE business_id = $2 AND client_id = $1`, [clientId, businessId]);
+    await q(`DELETE FROM deposits WHERE business_id = $2 AND client_id = $1`, [clientId, businessId]);
+    await q(`DELETE FROM orders WHERE business_id = $2 AND client_id = $1`, [clientId, businessId]);
+    await q(`DELETE FROM business_customers WHERE business_id = $2 AND client_id = $1`, [clientId, businessId]);
+    const still: unknown[] = await q(
+      `SELECT 1 FROM business_customers WHERE client_id = $1
+       UNION ALL SELECT 1 FROM business_members WHERE client_id = $1
+       UNION ALL SELECT 1 FROM orders WHERE client_id = $1
+       UNION ALL SELECT 1 FROM balance_transactions WHERE client_id = $1
+       UNION ALL SELECT 1 FROM deposits WHERE client_id = $1
+       UNION ALL SELECT 1 FROM offer_recipients WHERE client_id = $1
+       UNION ALL SELECT 1 FROM offers WHERE created_by_id = $1
+       LIMIT 1`,
+      [clientId],
+    );
+    if (still.length === 0) {
+      await q(`DELETE FROM clients WHERE id = $1 AND is_platform_admin = false`, [clientId]);
+    }
   }
 
   /** Статистика заказов клиента у бизнеса (в транзакции создания заказа). */

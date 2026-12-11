@@ -10,24 +10,12 @@ import { useT } from '@/lib/i18n';
 /** Вход/регистрация на сайте (вне Telegram) по телефону + паролю. */
 export function WebAuth() {
   const t = useT();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
   return (
     <div className="app">
       <div className="screen">
         <h1 style={{ fontSize: 22, margin: '8px 0 4px' }}>{t('web_welcome')}</h1>
-        <div className="seg" style={{ margin: '14px 0 20px' }}>
-          <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')}>
-            {t('web_login')}
-          </button>
-          <button className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>
-            {t('web_register')}
-          </button>
-        </div>
-        {mode === 'login' ? (
-          <LoginForm onSwitch={() => setMode('register')} />
-        ) : (
-          <RegisterForm onSwitch={() => setMode('login')} />
-        )}
+        <div style={{ height: 14 }} />
+        <LoginForm onSwitch={() => undefined} />
       </div>
     </div>
   );
@@ -75,9 +63,6 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
       {err && <div className="err" role="alert" style={{ marginBottom: 10 }}>{err}</div>}
       <button className="btn btn-primary btn-block" disabled={isSubmitting}>
         {t('web_login')}
-      </button>
-      <button type="button" className="btn btn-block" style={{ marginTop: 8, background: 'none' }} onClick={onSwitch}>
-        {t('web_to_register')}
       </button>
     </form>
   );

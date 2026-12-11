@@ -21,6 +21,8 @@ import {
   ComboModifierGroup,
 } from '../combos/entities/combo.entity';
 
+import { Tariff } from '../tariffs/entities/tariff.entity';
+
 export const ENTITIES = [
   Business,
   BusinessMember,
@@ -41,4 +43,5 @@ export const ENTITIES = [
   ComboSlot,
   ComboSlotOption,
   ComboModifierGroup,
+  Tariff,
 ];

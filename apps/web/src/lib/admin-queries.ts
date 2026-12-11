@@ -261,6 +261,30 @@ export function useCreateAdminClient() {
   });
 }
 
+export function useApproveClient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<ClientDto>(`/admin/clients/${id}/approve`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+export function useBlockClient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<ClientDto>(`/admin/clients/${id}/block`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
+export function useDeleteClient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ deleted: true }>(`/admin/clients/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
 export interface AdminOrderLine {
   kind: 'dish' | 'combo';
   menuItemId?: string;

@@ -244,8 +244,9 @@ export class OffersService implements OnModuleInit {
         ? `${offer.estimatedTotal.toString()}→${total.toString()}`
         : undefined;
 
-    const wallet = await this.businessCustomers.findForUpdateOrCreate(businessId, client.id);
-    const paymentMethod = wallet.balance.gte(total) ? PaymentMethod.Balance : PaymentMethod.OnDelivery;
+    // Баланс может быть отрицательным — оплата всегда списывается с баланса клиента.
+    await this.businessCustomers.findForUpdateOrCreate(businessId, client.id);
+    const paymentMethod = PaymentMethod.Balance;
 
     const order = await this.orders.createFromComposition(
       businessId,

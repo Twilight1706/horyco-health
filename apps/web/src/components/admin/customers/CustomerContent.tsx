@@ -7,6 +7,9 @@ import {
   useDeposit,
   useWithdraw,
   useCreateAdminClient,
+  useApproveClient,
+  useBlockClient,
+  useDeleteClient,
 } from '@/lib/admin-queries';
 import { useClientCrm, useClientOrders } from '@/lib/offers-queries';
 import { useT, useStatusText } from '@/lib/i18n';
@@ -14,6 +17,7 @@ import { formatMoney } from '@/lib/format';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Field, FormPageLayout } from '@/components/admin/ui';
 import { toast } from 'sonner';
 
@@ -24,6 +28,9 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
   const searchParams = useSearchParams();
   const deposit = useDeposit();
   const withdraw = useWithdraw();
+  const approve = useApproveClient();
+  const block = useBlockClient();
+  const remove = useDeleteClient();
   const { data: crm } = useClientCrm(clientId);
   const { data: clientOrders } = useClientOrders(clientId);
   const [amount, setAmount] = useState('');
@@ -40,6 +47,17 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
   }
 
   const applyPreset = (v: number) => setAmount(String(v));
+
+  const doDelete = () => {
+    if (!window.confirm(`${t('adm_delete_client')}: ${crm.name}\n\n${t('adm_delete_client_confirm')}`)) return;
+    remove.mutate(crm.id, {
+      onSuccess: () => {
+        toast.success(t('adm_client_deleted'));
+        router.push('/b/customers');
+      },
+      onError: (e) => toast.error((e as Error).message || t('error_generic')),
+    });
+  };
 
   const doDeposit = () => {
     const n = Number(amount);
@@ -72,15 +90,48 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
   return (
     <FormPageLayout backHref="/b/customers" title={crm.name}>
       <div className="space-y-6">
-        <Button className="w-full sm:w-auto" asChild>
-          <Link href={`/b/orders/new/?clientId=${crm.id}`}>{t('crm_create_order')}</Link>
-        </Button>
+        {crm.status === 'pending' || crm.status === 'blocked' ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <Badge variant={crm.status === 'blocked' ? 'destructive' : 'default'}>
+              {crm.status === 'blocked' ? t('adm_client_blocked') : t('adm_client_pending')}
+            </Badge>
+            <Button
+              size="sm"
+              disabled={approve.isPending}
+              onClick={() =>
+                approve.mutate(crm.id, { onSuccess: () => toast.success(t('adm_client_approved')) })
+              }
+            >
+              {t('adm_approve')}
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap gap-2">
+          {crm.status === 'active' || !crm.status ? (
+            <Button className="w-full sm:w-auto" asChild>
+              <Link href={`/b/orders/new/?clientId=${crm.id}`}>{t('crm_create_order')}</Link>
+            </Button>
+          ) : null}
+          {crm.status === 'active' || !crm.status ? (
+            <Button
+              variant="outline"
+              disabled={block.isPending}
+              onClick={() => block.mutate(crm.id)}
+            >
+              {t('adm_block')}
+            </Button>
+          ) : null}
+          <Button variant="destructive" disabled={remove.isPending} onClick={doDelete}>
+            {t('adm_delete_client')}
+          </Button>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <Card>
             <CardContent className="py-3">
               <p className="text-xs text-muted-foreground">{t('balance')}</p>
-              <p className="font-bold tabular-nums">
+              <p className={`font-bold tabular-nums ${Number(crm.balance) < 0 ? 'text-red-600' : ''}`}>
                 {formatMoney(crm.balance)} {t('currency')}
               </p>
             </CardContent>

@@ -12,7 +12,7 @@ import { formatCustomerPhone } from './message-formatters';
 /** Reply-клавиатура главного меню с учётом роли. */
 export function mainMenuKeyboard(lang: Lang, role: Role, isAdmin: boolean, webAppUrl?: string) {
   const rows = [
-    [Markup.button.text(t(lang, 'btn_make_order'))],
+    [Markup.button.text(t(lang, 'btn_tariffs'))],
     [Markup.button.text(t(lang, 'btn_my_orders')), Markup.button.text(t(lang, 'btn_profile'))],
     [Markup.button.text(t(lang, 'btn_balance')), Markup.button.text(t(lang, 'btn_support'))],
   ];

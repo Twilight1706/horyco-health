@@ -91,6 +91,8 @@ export enum MemberStatus {
 export enum BusinessCustomerStatus {
   Active = 'active',
   Blocked = 'blocked',
+  // Новый клиент ждёт одобрения администратора (самостоятельная регистрация закрыта).
+  Pending = 'pending',
 }
 
 // Назначение привязанного чата бизнеса.

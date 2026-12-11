@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
 import { BalanceTransactionType } from '@eatfit/shared';
-import { InsufficientBalanceError, NotFoundError } from '../../common/errors/domain-error';
+import { NotFoundError } from '../../common/errors/domain-error';
 import { Money } from '../../common/money/money';
 import { ClientRepository } from '../clients.repository';
 import { BusinessCustomersRepository } from '../../businesses/business-customers.repository';
@@ -10,7 +10,7 @@ import { BalanceRepository } from './balance.repository';
 /**
  * Единственная точка изменения баланса (архитектура §Деньги). Кошелёк — строка
  * business_customers (per-бизнес); все операции в транзакции с FOR UPDATE на строке
- * КОШЕЛЬКА; неотрицательность проверяется до commit (плюс БД-CHECK как последний рубеж).
+ * КОШЕЛЬКА; баланс может быть отрицательным (долг клиента).
  * Каждое движение пишется в append-only ledger. Идемпотентность по orderId+type
  * обеспечивается уникальным индексом ledger.
  */
@@ -33,7 +33,7 @@ export class BalanceService {
     return this.apply(clientId, businessId, amount, BalanceTransactionType.Deposit, null, idempotencyKey);
   }
 
-  /** Ручное списание админом (коррекция баланса). Не уводит баланс в минус. */
+  /** Ручное списание админом (коррекция баланса). Баланс может уйти в минус. */
   @Transactional()
   adminDebit(
     clientId: string,
@@ -101,10 +101,8 @@ export class BalanceService {
       }
     }
 
+    // Баланс может уходить в минус: клиент оплачивает позже, долг виден в карточке клиента.
     const newBalance = wallet.balance.add(delta);
-    if (newBalance.isNegative()) {
-      throw new InsufficientBalanceError();
-    }
 
     wallet.balance = newBalance;
     await this.wallets.save(wallet);

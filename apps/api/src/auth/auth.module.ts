@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { CustomerStatusGuard } from './guards/customer-status.guard';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { RolesGuard } from './guards/roles.guard';
     AuthService,
     // Глобальные guard'ы: сначала аутентификация, затем авторизация по ролям.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: CustomerStatusGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })

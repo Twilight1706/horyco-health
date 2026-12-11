@@ -1,5 +1,7 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { Throttle, SkipThrottle } from '@nestjs/throttler';
+import { Role } from '@eatfit/shared';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { SKIP_AUTH_WEBHOOK } from '../../common/throttler/throttle-names';
 import { OffersService } from '../../offers/offers.service';
 import { CartService } from './cart.service';
@@ -7,8 +9,9 @@ import { AddCartItemDto } from './dto/add-cart-item.dto';
 import { SetQuantityDto } from './dto/set-quantity.dto';
 import { PatchCartLineDto, SetCartLinesDto, UpsertCartLineDto } from './dto/cart-line.dto';
 
-/** Корзина текущего клиента (actor из CLS). */
+/** Корзина (actor из CLS). Клиентам закрыта: заказы создаёт администратор. */
 @Controller('cart')
+@Roles(Role.Admin)
 @SkipThrottle(SKIP_AUTH_WEBHOOK)
 @Throttle({ default: { limit: 300, ttl: 60_000 } })
 export class CartController {

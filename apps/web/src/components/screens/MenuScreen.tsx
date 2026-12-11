@@ -3,13 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, UtensilsCrossed, X } from 'lucide-react';
 import { Category, Language, PricingMode } from '@eatfit/shared';
-import { useMenu, useMenuCombos, useCart, useAddToCart, useSetQuantity } from '@/lib/queries';
+import { useMenu, useMenuCombos } from '@/lib/queries';
 import { useAuthStore } from '@/store/auth.store';
 import { useUiStore } from '@/store/ui.store';
 import { useT, type I18nKey } from '@/lib/i18n';
-import { formatMoney, menuPhotoUrl, pick } from '@/lib/format';
+import { menuPhotoUrl, pick } from '@/lib/format';
 import { haptic } from '@/lib/telegram';
-import { Stepper } from '@/components/Stepper';
 import {
   Button,
   EmptyState,
@@ -33,17 +32,10 @@ export function MenuScreen() {
   const lang = useAuthStore((s) => s.client?.language ?? Language.Ru);
   const openDetail = useUiStore((s) => s.openDetail);
   const openCombo = useUiStore((s) => s.openCombo);
-  const setTab = useUiStore((s) => s.setTab);
   const { data: menu, isLoading } = useMenu();
   const { data: combos } = useMenuCombos();
-  const { data: cart } = useCart();
-  const add = useAddToCart();
-  const setQty = useSetQuantity();
-  const busy = add.isPending || setQty.isPending;
   const [q, setQ] = useState('');
   const [activeChip, setActiveChip] = useState('section-combo');
-  const [chooseFor, setChooseFor] = useState<MenuItemDto | null>(null);
-  const [selPortion, setSelPortion] = useState<Record<string, number>>({});
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const scrollingRef = useRef(false);
 
@@ -113,54 +105,10 @@ export function MenuScreen() {
     }, 600);
   };
 
-  const portionOf = (id: string) => selPortion[id] ?? 1;
-
   const needsDetail = (item: MenuItemDto) =>
     item.pricingMode === PricingMode.PerUnit ||
     item.hasRequiredModifiers === true ||
     item.hasModifierGroups === true;
-
-  const qtyOf = (id: string) =>
-    cart?.items.find(
-      (i) =>
-        i.kind === 'dish' &&
-        i.menuItemId === id &&
-        i.portion === portionOf(id) &&
-        i.modifiers.length === 0,
-    )?.quantity ?? 0;
-
-  const change = (item: MenuItemDto, nextQty: number) => {
-    if (needsDetail(item)) {
-      openDetail(item.id);
-      return;
-    }
-    const portion = portionOf(item.id);
-    if (nextQty <= 0) {
-      setQty.mutate({ menuItemId: item.id, quantity: 0, portion });
-      return;
-    }
-    if (qtyOf(item.id) === 0) {
-      if (item.price2 != null) setChooseFor(item);
-      else add.mutate({ menuItemId: item.id, portion: 1 });
-      return;
-    }
-    setQty.mutate({ menuItemId: item.id, quantity: nextQty, portion });
-  };
-
-  const pickPortion = (portion: number) => {
-    if (!chooseFor) return;
-    haptic('light');
-    const id = chooseFor.id;
-    setSelPortion((m) => ({ ...m, [id]: portion }));
-    add.mutate({ menuItemId: id, portion });
-    setChooseFor(null);
-  };
-
-  const portionLabel = (p: number, w: number | null, price: string) =>
-    `${w != null ? `${w} ${t('unit_gram')}` : `${t('portion')} ${p}`} · ${formatMoney(price)} ${t('currency')}`;
-
-  const cartCount = cart?.items.reduce((sum, i) => sum + i.quantity, 0) ?? 0;
-  const cartTotal = cart?.total;
 
   const setSectionRef = useCallback(
     (id: string) => (el: HTMLElement | null) => {
@@ -209,12 +157,9 @@ export function MenuScreen() {
           {desc ? <div className="menu-card-desc">{desc}</div> : null}
           <div className="menu-card-footer">
             <PriceTag amount={item.price} className="menu-card-price" />
-            <Stepper
-              qty={qtyOf(item.id)}
-              busy={busy}
-              addLabel={t('add')}
-              onChange={(next) => change(item, next)}
-            />
+            <Button variant="primary" size="pill" onClick={() => openDetail(item.id)}>
+              {t('detail_open')}
+            </Button>
           </div>
           {needsDetail(item) ? (
             <button type="button" className="dish-more" onClick={() => openDetail(item.id)}>
@@ -330,39 +275,6 @@ export function MenuScreen() {
           </section>
         );
       })}
-
-      {cartCount > 0 && cartTotal ? (
-        <button
-          type="button"
-          className="floating-cart"
-          onClick={() => {
-            haptic('medium');
-            setTab('cart');
-          }}
-        >
-          <span>
-            {t('view_cart')} · <span className="floating-cart-count">{cartCount}</span>
-          </span>
-          <PriceTag amount={cartTotal} />
-        </button>
-      ) : null}
-
-      <BottomSheet
-        open={chooseFor != null}
-        onOpenChange={(open) => !open && setChooseFor(null)}
-        title={t('portion_choose')}
-      >
-        {chooseFor ? (
-          <div className="modal-portions">
-            <Button busy={busy} onClick={() => pickPortion(1)}>
-              {portionLabel(1, chooseFor.weightGrams, chooseFor.price)}
-            </Button>
-            <Button busy={busy} onClick={() => pickPortion(2)}>
-              {portionLabel(2, chooseFor.weightGrams2, chooseFor.price2 as string)}
-            </Button>
-          </div>
-        ) : null}
-      </BottomSheet>
     </div>
   );
 }

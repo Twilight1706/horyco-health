@@ -1,4 +1,4 @@
-import { Entity, Column, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
+import { Entity, Column, ManyToOne, JoinColumn, Index } from 'typeorm';
 import { BusinessCustomerStatus } from '@eatfit/shared';
 import { BaseEntity } from '../../common/database/base.entity';
 import { Money } from '../../common/money/money';
@@ -13,7 +13,7 @@ import { Client } from '../../clients/entities/client.entity';
  */
 @Entity('business_customers')
 @Index('uq_business_customer', ['businessId', 'clientId'], { unique: true })
-@Check(`"balance" >= 0`) // кошелёк не уходит в минус (последний рубеж в БД)
+// Баланс может быть отрицательным (долг клиента) — CHECK(balance >= 0) снят миграцией.
 export class BusinessCustomer extends BaseEntity {
   @ManyToOne(() => Business, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'business_id' })

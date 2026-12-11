@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { Role } from '@eatfit/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { ClientsService } from '../clients.service';
@@ -39,6 +39,23 @@ export class ClientsAdminController {
   async getOrders(@Param('id', ParseUUIDPipe) id: string) {
     const rows = await this.clients.getClientOrders(id, 30);
     return Promise.all(rows.map((o) => this.orders.getAdmin(o.id)));
+  }
+
+  /** Одобрить нового клиента (заявка из бота/Mini App). */
+  @Post(':id/approve')
+  approve(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clients.approve(id);
+  }
+
+  @Post(':id/block')
+  block(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clients.block(id);
+  }
+
+  /** Удалить клиента и его историю (необратимо). */
+  @Delete(':id')
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clients.deleteClient(id);
   }
 
   @Get(':id')

@@ -148,6 +148,20 @@ const dict = {
   // ---- Главное меню ----
   main_menu: { ru: 'Главное меню:', uz: 'Asosiy menyu:' },
   btn_make_order: { ru: '🍽 Сделать заказ', uz: '🍽 Buyurtma berish' },
+  btn_tariffs: { ru: '💳 Тарифы', uz: '💳 Tariflar' },
+  pending_approval: {
+    ru: '⏳ Ваша заявка отправлена администратору. Мы сообщим, когда вас одобрят.',
+    uz: '⏳ Arizangiz administratorga yuborildi. Tasdiqlanganda sizga xabar beramiz.',
+  },
+  account_blocked: {
+    ru: '⛔ Доступ закрыт администратором. Свяжитесь с нами для уточнения.',
+    uz: '⛔ Kirish administrator tomonidan yopilgan. Aniqlashtirish uchun biz bilan bog‘laning.',
+  },
+  orders_by_admin: {
+    ru: 'Заказы оформляет администратор. Вам доступны тарифы, баланс и статус заказов.',
+    uz: 'Buyurtmalarni administrator rasmiylashtiradi. Sizga tariflar, balans va buyurtma holati ko‘rinadi.',
+  },
+
   btn_profile: { ru: '👤 Мой профиль', uz: '👤 Profilim' },
   btn_balance: { ru: '💰 Мой баланс', uz: '💰 Balansim' },
   btn_my_orders: { ru: '📦 Мои заказы', uz: '📦 Buyurtmalarim' },

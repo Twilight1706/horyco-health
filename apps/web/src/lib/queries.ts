@@ -35,8 +35,32 @@ export function useMenuCombos() {
   return useQuery({ queryKey: ['combos'], queryFn: () => api<MenuComboDto[]>('/combos') });
 }
 
+/** Корзина закрыта для клиентов (заказы создаёт администратор) — запрос не выполняется. */
 export function useCart() {
-  return useQuery({ queryKey: ['cart'], queryFn: () => api<CartDto>('/cart') });
+  return useQuery({ queryKey: ['cart'], queryFn: () => api<CartDto>('/cart'), enabled: false });
+}
+
+export interface TariffDto {
+  id: string;
+  kind: 'weekly' | 'daily';
+  nameRu: string;
+  nameUz: string;
+  mealsCount: number;
+  dessertsCount: number;
+  daysCount: number;
+  mealsPrice: string;
+  courierFee: string;
+  total: string;
+}
+
+export interface TariffsResponse {
+  tariffs: TariffDto[];
+  notes: { ru: string; uz: string };
+}
+
+/** Тарифы — справочная информация для клиента. */
+export function useTariffs() {
+  return useQuery({ queryKey: ['tariffs'], queryFn: () => api<TariffsResponse>('/tariffs') });
 }
 
 export function useOrders() {

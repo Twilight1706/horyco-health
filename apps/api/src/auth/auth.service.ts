@@ -7,7 +7,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Transactional } from '@nestjs-cls/transactional';
-import { BusinessStatus, Language, MemberRole, MemberStatus, Role } from '@eatfit/shared';
+import {
+  BusinessCustomerStatus,
+  BusinessStatus,
+  Language,
+  MemberRole,
+  MemberStatus,
+  Role,
+} from '@eatfit/shared';
 import { normalizePhone } from '@eatfit/shared';
 import { ConflictError } from '../common/errors/domain-error';
 import { ActorContextService } from '../common/cls/actor-context.service';
@@ -89,52 +96,27 @@ export class AuthService {
       }
     }
 
-    await this.customers.ensureExists(business.id, client.id);
+    // Новый клиент бизнеса попадает в «ожидает одобрения»; сотрудники и админы платформы — сразу активны.
+    const staffMembership = await this.members.findActive(business.id, client.id);
+    const startStatus =
+      client.isPlatformAdmin || staffMembership
+        ? BusinessCustomerStatus.Active
+        : BusinessCustomerStatus.Pending;
+    await this.customers.ensureExists(business.id, client.id, startStatus);
     if (client.isPlatformAdmin) {
       await this.ensurePlatformAdminMembership(client.id, business.id);
     }
     return this.issue(client, business.id);
   }
 
-  /** Регистрация веб-аккаунта (вне Telegram): телефон+пароль → клиент → JWT. */
-  @Transactional()
-  async register(dto: RegisterDto, businessSlug?: string): Promise<AuthResponseDto> {
-    this.normalizeLoginPhone(dto);
-    const business = await this.resolveBusiness(businessSlug);
-    this.requireActiveBusiness(business);
-    const existingWeb = await this.clients.findWebByPhone(dto.phone);
-    if (existingWeb) {
-      throw new ConflictError('Этот телефон уже зарегистрирован');
-    }
-    const stub = await this.clients.findPhoneStub(dto.phone);
-    if (stub) {
-      stub.passwordHash = hashPassword(dto.password);
-      if (dto.name?.trim()) stub.name = dto.name.trim();
-      if (dto.address?.trim()) stub.address = dto.address.trim();
-      const saved = await this.clients.save(stub);
-      await this.customers.ensureExists(business.id, saved.id);
-      return this.issue(saved, business.id);
-    }
-    const existingPhone = await this.clients.findByPhone(dto.phone);
-    if (existingPhone?.telegramId && !existingPhone.passwordHash) {
-      throw new ConflictError(
-        'Этот номер привязан к Telegram-аккаунту — задайте пароль в профиле Mini App',
-      );
-    }
-    if (existingPhone) {
-      throw new ConflictError('Этот телефон уже зарегистрирован');
-    }
-    const client = await this.clients.create({
-      telegramId: null,
-      passwordHash: hashPassword(dto.password),
-      name: dto.name,
-      phone: dto.phone,
-      address: dto.address ?? null,
-      language: dto.language ?? Language.Ru,
-      role: Role.Client,
-    });
-    await this.customers.ensureExists(business.id, client.id);
-    return this.issue(client, business.id);
+  /**
+   * Самостоятельная регистрация веб-аккаунта закрыта: клиентов добавляет администратор
+   * (или одобряет заявку из Telegram). Метод оставлен, чтобы старые клиенты получили понятный отказ.
+   */
+  async register(_dto: RegisterDto, _businessSlug?: string): Promise<AuthResponseDto> {
+    throw new ForbiddenException(
+      'Регистрация закрыта — обратитесь к администратору / Ro‘yxatdan o‘tish yopiq — administratorga murojaat qiling',
+    );
   }
 
   /** Вход веб-аккаунта: телефон+пароль (скоуп — бизнес из ?biz= или дефолтный). */
@@ -360,7 +342,8 @@ export class AuthService {
 
   private async issue(client: Client, businessId: string): Promise<AuthResponseDto> {
     const { accessToken, balance } = await this.issueStaff(client, businessId);
-    return new AuthResponseDto(accessToken, client, balance);
+    const wallet = await this.customers.find(businessId, client.id);
+    return new AuthResponseDto(accessToken, client, balance, wallet?.status);
   }
 
   private async issueStaff(

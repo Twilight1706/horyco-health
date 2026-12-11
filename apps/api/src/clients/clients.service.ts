@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { OrderStatus, Role, normalizePhone } from '@eatfit/shared';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { BusinessCustomerStatus, Role, normalizePhone } from '@eatfit/shared';
 import { Transactional } from '@nestjs-cls/transactional';
 import { ActorContextService } from '../common/cls/actor-context.service';
-import { ConflictError, NotFoundError } from '../common/errors/domain-error';
+import { ConflictError, ForbiddenError, NotFoundError } from '../common/errors/domain-error';
+import { INotifier, NOTIFIER } from '../common/notifications/notifier';
+import { BusinessMembersRepository } from '../businesses/business-members.repository';
 import { Money } from '../common/money/money';
 import { AnalyticsRepository } from '../analytics/analytics.repository';
 import { BusinessCustomersRepository } from '../businesses/business-customers.repository';
@@ -29,6 +31,8 @@ export class ClientsService {
     private readonly wallets: BusinessCustomersRepository,
     private readonly analyticsRepo: AnalyticsRepository,
     private readonly orders: OrderRepository,
+    private readonly members: BusinessMembersRepository,
+    @Optional() @Inject(NOTIFIER) private readonly notifier?: INotifier,
   ) {}
 
   /** Профиль текущего пользователя (actor из CLS — без IDOR). */
@@ -36,7 +40,8 @@ export class ClientsService {
     const actor = this.actorCtx.getOrThrow();
     const client = await this.loadOrThrow(actor.userId);
     const bal = await this.balance.balanceOf(actor.userId, actor.businessId);
-    return new ClientResponseDto(client, bal);
+    const wallet = await this.wallets.find(actor.businessId, actor.userId);
+    return new ClientResponseDto(client, bal, wallet?.status ?? BusinessCustomerStatus.Active);
   }
 
   async updateMyProfile(dto: UpdateProfileDto): Promise<ClientResponseDto> {
@@ -59,7 +64,8 @@ export class ClientsService {
     if (dto.password !== undefined) client.passwordHash = hashPassword(dto.password);
     const saved = await this.clients.save(client);
     const bal = await this.balance.balanceOf(actor.userId, actor.businessId);
-    return new ClientResponseDto(saved, bal);
+    const wallet = await this.wallets.find(actor.businessId, actor.userId);
+    return new ClientResponseDto(saved, bal, wallet?.status ?? BusinessCustomerStatus.Active);
   }
 
   // --- admin ---
@@ -105,6 +111,7 @@ export class ClientsService {
       ordersCount: wallet?.ordersCount ?? 0,
       lastOrderAt: wallet?.lastOrderAt ?? null,
       lifetimeSpend: Money.fromMajor(Number(spend)),
+      status: wallet?.status ?? BusinessCustomerStatus.Active,
     });
   }
 
@@ -135,6 +142,7 @@ export class ClientsService {
           ordersCount: row.ordersCount,
           lastOrderAt: row.lastOrderAt,
           lifetimeSpend: spendMap.get(row.client.id) ?? Money.zero(),
+          status: row.status,
         }),
     );
   }
@@ -147,7 +155,7 @@ export class ClientsService {
     }
     const client = await this.loadOrThrow(id);
     const bal = await this.balance.balanceOf(id, actor.businessId);
-    return new ClientResponseDto(client, bal);
+    return new ClientResponseDto(client, bal, wallet.status);
   }
 
   async getCrmDetail(id: string): Promise<ClientCrmDetailDto> {
@@ -171,6 +179,7 @@ export class ClientsService {
         ordersCount: wallet.ordersCount,
         lastOrderAt: wallet.lastOrderAt,
         lifetimeSpend: Money.fromMajor(Number(spendRaw)),
+        status: wallet.status,
       },
       topItems,
     );
@@ -184,6 +193,57 @@ export class ClientsService {
     }
     const rows = await this.orders.findByClient(actor.businessId, id);
     return rows.slice(0, limit);
+  }
+
+  /** Одобрить нового клиента (или вернуть заблокированного) — клиент получает уведомление в Telegram. */
+  @Transactional()
+  async approve(id: string): Promise<ClientResponseDto> {
+    const actor = this.actorCtx.getOrThrow();
+    const wallet = await this.wallets.find(actor.businessId, id);
+    if (!wallet) throw new NotFoundError('Клиент не найден');
+    const wasPending = wallet.status !== BusinessCustomerStatus.Active;
+    await this.wallets.setStatus(actor.businessId, id, BusinessCustomerStatus.Active);
+    const client = await this.loadOrThrow(id);
+    if (wasPending && client.telegramId && this.notifier) {
+      const uz = client.language === 'uz';
+      const text = uz
+        ? '✅ Arizangiz tasdiqlandi! Endi menyu, tariflar va balansingizni ko‘rishingiz mumkin. /start ni bosing.'
+        : '✅ Ваша заявка одобрена! Теперь вам доступны меню, тарифы и баланс. Нажмите /start.';
+      void this.notifier.notifyUser(actor.businessId, client.telegramId, text).catch(() => undefined);
+    }
+    const bal = await this.balance.balanceOf(id, actor.businessId);
+    return new ClientResponseDto(client, bal, BusinessCustomerStatus.Active);
+  }
+
+  @Transactional()
+  async block(id: string): Promise<ClientResponseDto> {
+    const actor = this.actorCtx.getOrThrow();
+    await this.assertCustomerOnly(actor.businessId, id, actor.userId);
+    const ok = await this.wallets.setStatus(actor.businessId, id, BusinessCustomerStatus.Blocked);
+    if (!ok) throw new NotFoundError('Клиент не найден');
+    const client = await this.loadOrThrow(id);
+    const bal = await this.balance.balanceOf(id, actor.businessId);
+    return new ClientResponseDto(client, bal, BusinessCustomerStatus.Blocked);
+  }
+
+  /** Удалить клиента вместе с его историей в этом бизнесе (необратимо). */
+  @Transactional()
+  async deleteClient(id: string): Promise<{ deleted: true }> {
+    const actor = this.actorCtx.getOrThrow();
+    const wallet = await this.wallets.find(actor.businessId, id);
+    if (!wallet) throw new NotFoundError('Клиент не найден');
+    await this.assertCustomerOnly(actor.businessId, id, actor.userId);
+    await this.wallets.deleteClientData(actor.businessId, id);
+    return { deleted: true };
+  }
+
+  /** Сотрудников, платформенных админов и самого себя удалять/блокировать нельзя. */
+  private async assertCustomerOnly(businessId: string, id: string, actorId: string): Promise<void> {
+    if (id === actorId) throw new ForbiddenError('Нельзя изменить самого себя');
+    const client = await this.loadOrThrow(id);
+    if (client.isPlatformAdmin) throw new ForbiddenError('Нельзя изменить администратора платформы');
+    const membership = await this.members.findActive(businessId, id);
+    if (membership) throw new ForbiddenError('Это сотрудник — управляйте им в разделе «Сотрудники»');
   }
 
   private async loadOrThrow(id: string): Promise<Client> {

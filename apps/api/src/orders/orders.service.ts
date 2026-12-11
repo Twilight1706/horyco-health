@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
-import { BusinessStatus, OrderStatus, PaymentMethod, Role, hasDeliveryInfo } from '@eatfit/shared';
+import {
+  BusinessCustomerStatus,
+  BusinessStatus,
+  OrderStatus,
+  PaymentMethod,
+  Role,
+  hasDeliveryInfo,
+} from '@eatfit/shared';
 import { ActorContextService } from '../common/cls/actor-context.service';
 import {
   ConflictError,
   ForbiddenError,
-  InsufficientBalanceError,
   NotFoundError,
 } from '../common/errors/domain-error';
 import { ClientRepository } from '../clients/clients.repository';
@@ -173,6 +179,9 @@ export class OrdersService {
       if (!wallet) {
         throw new NotFoundError('Клиент не найден в CRM');
       }
+      if (wallet.status !== BusinessCustomerStatus.Active) {
+        throw new ConflictError('Клиент не одобрен — сначала подтвердите клиента');
+      }
     }
 
     const deliveryLat = dto.deliveryLat ?? parseCoord(client.deliveryLat);
@@ -218,13 +227,6 @@ export class OrdersService {
           throw new ConflictError('Предложение недоступно');
         }
         offerId = offer.id;
-      }
-    }
-
-    if (dto.paymentMethod === PaymentMethod.Balance) {
-      const wallet = await this.businessCustomers.findForUpdateOrCreate(businessId, clientId);
-      if (!wallet.balance.gte(total)) {
-        throw new InsufficientBalanceError();
       }
     }
 

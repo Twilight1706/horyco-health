@@ -214,16 +214,7 @@ export function ComboDetail() {
       </div>
 
       <div className="dd-bottom">
-        <Stepper
-          qty={qty}
-          busy={busy}
-          addLabel={t('add')}
-          addPrice={`${formatMoney(String(displayPrice))} ${t('currency')}`}
-          onChange={change}
-        />
-        {qty > 0 ? (
-          <PriceTag amount={displayPrice * qty} className="dd-bottom-total" />
-        ) : null}
+        <PriceTag amount={displayPrice} className="dd-bottom-total" />
       </div>
     </div>
   );

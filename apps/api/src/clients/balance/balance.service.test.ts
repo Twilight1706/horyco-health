@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { BalanceTransactionType } from '@eatfit/shared';
 import { BalanceService } from './balance.service';
 import { Money } from '../../common/money/money';
-import { InsufficientBalanceError, NotFoundError } from '../../common/errors/domain-error';
+import { NotFoundError } from '../../common/errors/domain-error';
 
 // ─────────────────────────── Фейковые репозитории ───────────────────────────
 
@@ -160,15 +160,14 @@ describe('BalanceService', () => {
     assert.equal(chg.balance.toString(), '60.00');
   });
 
-  // ─── (b) списание ниже нуля бросает InsufficientBalanceError ───
+  // ─── (b) списание ниже нуля разрешено: баланс уходит в минус (долг клиента) ───
 
-  it('(b) charge below zero throws InsufficientBalanceError', async () => {
+  it('(b) charge below zero is allowed and the balance goes negative', async () => {
     await deposit(svc, C1, BIZ_A, Money.fromMajor(50));
 
-    await assert.rejects(
-      () => charge(svc, C1, BIZ_A, Money.fromMajor(51), 'order-2'),
-      InsufficientBalanceError,
-    );
+    const chg = await charge(svc, C1, BIZ_A, Money.fromMajor(51), 'order-2');
+    assert.equal(chg.applied, true);
+    assert.equal(chg.balance.toString(), '-1.00');
   });
 
   // ─── (c) дублирующий ключ идемпотентности: applied:false, баланс не меняется ───
@@ -189,7 +188,7 @@ describe('BalanceService', () => {
 
   // ─── (d) мультитенантная изоляция ───
 
-  it('(d) deposit into bizA does not affect bizB wallet; charge in bizB throws insufficient', async () => {
+  it('(d) deposit into bizA does not affect bizB wallet; charge in bizB only changes bizB', async () => {
     // Пополняем кошелёк C1 у бизнеса A.
     await deposit(svc, C1, BIZ_A, Money.fromMajor(500));
 
@@ -197,12 +196,10 @@ describe('BalanceService', () => {
     const balB = await svc.balanceOf(C1, BIZ_B);
     assert.equal(balB.toString(), '0.00', 'кошелёк bizB должен быть нулевым');
 
-    // Попытка списать у bizB — должна упасть на нехватке средств.
-    await assert.rejects(
-      () => charge(svc, C1, BIZ_B, Money.fromMajor(1), 'order-cross-1'),
-      InsufficientBalanceError,
-      'списание из чужого кошелька должно вернуть InsufficientBalanceError',
-    );
+    // Списание у bizB уводит в минус только кошелёк bizB, кошелёк bizA не затрагивается.
+    const chgB = await charge(svc, C1, BIZ_B, Money.fromMajor(1), 'order-cross-1');
+    assert.equal(chgB.balance.toString(), '-1.00');
+    assert.equal((await svc.balanceOf(C1, BIZ_A)).toString(), '500.00');
   });
 
   // ─── дополнительно: не найденный клиент бросает NotFoundError ───

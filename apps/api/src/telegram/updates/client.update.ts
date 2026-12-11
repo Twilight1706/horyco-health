@@ -1,8 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Markup } from 'telegraf';
 import type { Context } from 'telegraf';
 import type { Message, InlineKeyboardButton } from 'telegraf/typings/core/types/typegram';
-import { Language, OrderStatus, PaymentMethod, Role, hasDeliveryInfo } from '@eatfit/shared';
+import {
+  BusinessCustomerStatus,
+  Language,
+  OrderStatus,
+  PaymentMethod,
+  Role,
+  hasDeliveryInfo,
+} from '@eatfit/shared';
 import { Client } from '../../clients/entities/client.entity';
 import { ClientRepository } from '../../clients/clients.repository';
 import { MenuRepository } from '../../menu/menu.repository';
@@ -12,6 +19,9 @@ import { BusinessMembersRepository } from '../../businesses/business-members.rep
 import { ModifiersRepository } from '../../modifiers/modifiers.repository';
 import { OffersService } from '../../offers/offers.service';
 import { MemberStatus } from '@eatfit/shared';
+import { TariffsService } from '../../tariffs/tariffs.service';
+import { INotifier, NOTIFIER, NotifyGroup } from '../../common/notifications/notifier';
+import { formatTariffs } from '../tariffs-format';
 import { CartService } from '../../orders/cart/cart.service';
 import { OrdersService } from '../../orders/orders.service';
 import { CartResponseDto } from '../../orders/cart/dto/cart-response.dto';
@@ -68,6 +78,8 @@ export class ClientUpdate {
     private readonly modifiers: ModifiersRepository,
     private readonly offers: OffersService,
     private readonly welcome: BotWelcomeService,
+    private readonly tariffs: TariffsService,
+    @Inject(NOTIFIER) private readonly notifier: INotifier,
   ) {}
 
   // ─────────────────────────── /start + deep link ───────────────────────────
@@ -87,8 +99,15 @@ export class ClientUpdate {
         username: from.username ?? null,
         language: from.language_code === 'uz' ? Language.Uz : Language.Ru,
       });
-      await this.customers.ensureExists(businessId, client.id);
       const membership = await this.members.findActive(businessId, client.id);
+      // Новый клиент ждёт одобрения админа (админы платформы и сотрудники — сразу активны).
+      await this.customers.ensureExists(
+        businessId,
+        client.id,
+        client.isPlatformAdmin || membership
+          ? BusinessCustomerStatus.Active
+          : BusinessCustomerStatus.Pending,
+      );
       this.actorCtx.set(extractActorFromClient(client, businessId, telegramId, membership));
     } else if (client.username !== (from.username ?? null)) {
       client.username = from.username ?? null;
@@ -105,12 +124,11 @@ export class ClientUpdate {
       return;
     }
 
-    const m = payload.match(/^item_(.+)$/);
-    const deepItemId = m ? m[1] : null;
+    // Заказы через бота закрыты — deep link на добавление блюда/комбо в корзину игнорируем.
+    const deepItemId: string | null = null;
     const md = payload.match(/^detail_(.+)$/);
     const deepDetailId = md ? md[1] : null;
-    const mc = payload.match(/^combo_(.+)$/);
-    const deepComboId = mc ? mc[1] : null;
+    const deepComboId: string | null = null;
 
     await this.customers.ensureExists(businessId, client.id);
 
@@ -139,6 +157,8 @@ export class ClientUpdate {
       await ctx.reply(t(lang, 'choose_language'), languageKeyboard());
       return;
     }
+
+    if (!(await this.passApproval(ctx, client))) return;
 
     await ctx.reply(this.welcome.welcomeBack(lang, bizName));
     const hasProductDeepLink = Boolean(deepItemId || deepComboId);
@@ -583,8 +603,9 @@ export class ClientUpdate {
     if (!client) return;
 
     switch (action) {
-      case 'make_order':
-        return this.ui.renderMenu(ctx, client);
+      case 'make_order': // старая кнопка у уже открытых клавиатур
+      case 'tariffs':
+        return this.showTariffs(ctx, client);
       case 'my_orders':
         return this.showMyOrders(ctx, client);
       case 'profile':
@@ -692,11 +713,16 @@ export class ClientUpdate {
   ): Promise<void> {
     const from = ctx.from!;
     const lang = this.ui.langOf(client);
-    const deepItemId = data.deepItemId as string | null | undefined;
+    const deepItemId: string | null = null;
     const deepDetailId = data.deepDetailId as string | null | undefined;
-    const deepComboId = data.deepComboId as string | null | undefined;
+    const deepComboId: string | null = null;
     this.state.clearSession(from.id);
     await ctx.reply(t(lang, 'registration_done'), { reply_markup: { remove_keyboard: true } });
+    // Клиент ждёт одобрения админа: сообщаем ему и уведомляем админ-группу.
+    if (!(await this.passApproval(ctx, client))) {
+      await this.notifyAdminsNewClient(client);
+      return;
+    }
     const hasProductDeepLink = Boolean(deepItemId || deepComboId);
     if (!hasProductDeepLink) {
       await this.ui.showMainMenu(ctx, client);
@@ -1325,12 +1351,66 @@ export class ClientUpdate {
       await ctx.reply(t(lang, 'not_registered'));
       return null;
     }
+    if (!(await this.passApproval(ctx, client))) return null;
     return client;
+  }
+
+  /**
+   * Клиент может пользоваться ботом только после одобрения админом. Сотрудники и админы
+   * платформы проходят всегда. false — ответ клиенту уже отправлен.
+   */
+  private async passApproval(ctx: Context, client: Client): Promise<boolean> {
+    if (client.isPlatformAdmin) return true;
+    const businessId = this.actorCtx.getBusinessIdOrThrow();
+    if (await this.members.findActive(businessId, client.id)) return true;
+    const wallet = await this.customers.find(businessId, client.id);
+    if (!wallet || wallet.status === BusinessCustomerStatus.Active) return true;
+    const lang = this.ui.langOf(client);
+    const key = wallet.status === BusinessCustomerStatus.Pending ? 'pending_approval' : 'account_blocked';
+    await ctx.reply(t(lang, key), { reply_markup: { remove_keyboard: true } });
+    return false;
+  }
+
+  /** Сообщение в админ-группу о новой заявке клиента. */
+  private async notifyAdminsNewClient(client: Client): Promise<void> {
+    try {
+      const businessId = this.actorCtx.getBusinessIdOrThrow();
+      const who = [client.name, client.phone, client.username ? `@${client.username}` : null]
+        .filter(Boolean)
+        .join(' · ');
+      await this.notifier.notifyGroup(
+        businessId,
+        NotifyGroup.Admins,
+        `🆕 Новая заявка клиента: ${who}\nОдобрите её в админ-панели → Клиенты.`,
+      );
+    } catch (e) {
+      this.logger.warn(`notifyAdminsNewClient failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /** Тарифы — справочная информация для клиента. */
+  private async showTariffs(ctx: Context, client: Client): Promise<void> {
+    const lang = this.ui.langOf(client);
+    const { tariffs, notes } = await this.tariffs.listActiveDto();
+    await ctx.reply(formatTariffs(lang, tariffs, notes));
+  }
+
+  /** Кнопки оформления заказа закрыты: заказы создаёт администратор. */
+  async onOrderingClosed(ctx: Context): Promise<void> {
+    try {
+      await ctx.answerCbQuery(
+        'Заказы оформляет администратор / Buyurtmalarni administrator rasmiylashtiradi',
+        { show_alert: true },
+      );
+    } catch {
+      /* callback устарел */
+    }
   }
 
   private matchMenuButton(text: string): string | null {
     const map: Record<string, string> = {
       btn_make_order: 'make_order',
+      btn_tariffs: 'tariffs',
       btn_my_orders: 'my_orders',
       btn_profile: 'profile',
       btn_balance: 'balance',

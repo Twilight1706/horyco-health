@@ -1,16 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { getStartParam } from '@/lib/telegram';
-import { api } from '@/lib/api';
-import { useCart } from '@/lib/queries';
 import { useAuthStore } from '@/store/auth.store';
 import { useUiStore } from '@/store/ui.store';
 import { useT } from '@/lib/i18n';
 import { BottomNav } from './BottomNav';
 import { MenuScreen } from './screens/MenuScreen';
 import { DishDetail } from './screens/DishDetail';
-import { CartScreen } from './screens/CartScreen';
+import { TariffsScreen } from './screens/TariffsScreen';
 import { OrdersScreen } from './screens/OrdersScreen';
 import { ComboDetail } from './screens/ComboDetail';
 import { ProfileScreen } from './screens/ProfileScreen';
@@ -25,17 +23,12 @@ export function AppShell() {
   const openDetail = useUiStore((s) => s.openDetail);
   const openCombo = useUiStore((s) => s.openCombo);
   const openOfferDetails = useUiStore((s) => s.openOfferDetails);
-  const { data: cart } = useCart();
-  const cartCount = cart?.items.reduce((sum, i) => sum + i.quantity, 0) ?? 0;
-  const showFloatingCart = tab === 'menu' && cartCount > 0;
-  const [offerError, setOfferError] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get('dish');
     const comboQuery = params.get('combo');
-    const offerQuery = params.get('offer');
     const offerDetailsQuery = params.get('offer_details');
     const sp = getStartParam();
     const fromStart = sp.startsWith('dish_') ? sp.slice('dish_'.length) : null;
@@ -45,30 +38,36 @@ export function AppShell() {
       openOfferDetails(offerDetailsQuery);
     } else if (id) openDetail(id);
     else if (comboQuery || comboStart) openCombo(comboQuery ?? comboStart!);
-    if (offerQuery) {
-      void api(`/cart/from-offer/${offerQuery}`, { method: 'POST' })
-        .then(() => {
-          useUiStore.getState().setTab('cart');
-        })
-        .catch(() => {
-          // Не переключаемся на корзину при ошибке — показываем уведомление.
-          setOfferError(true);
-        });
-    }
   }, [openDetail, openCombo, openOfferDetails]);
 
   if (!client) return null;
 
+  // Новый клиент ждёт одобрения админа; заблокированному доступ закрыт.
+  if (client.status === 'pending' || client.status === 'blocked') {
+    const blocked = client.status === 'blocked';
+    return (
+      <div className="app">
+        <div
+          className="screen"
+          style={{ textAlign: 'center', paddingTop: 80, color: 'var(--hint)' }}
+        >
+          <div style={{ fontSize: 40 }}>{blocked ? '⛔' : '⏳'}</div>
+          {!blocked && (
+            <h2 className="screen-title" style={{ marginTop: 12 }}>
+              {t('pending_title')}
+            </h2>
+          )}
+          <p>{blocked ? t('blocked_text') : t('pending_text')}</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className={`app${showFloatingCart ? ' has-floating-cart' : ''}`}>
+    <div className="app">
       <div className="screen">
-        {offerError && (
-          <div className="err" role="alert" style={{ marginBottom: 12 }}>
-            {t('error_generic')}
-          </div>
-        )}
         {tab === 'menu' && <MenuScreen />}
-        {tab === 'cart' && <CartScreen />}
+        {tab === 'tariffs' && <TariffsScreen />}
         {tab === 'orders' && <OrdersScreen />}
         {tab === 'profile' && <ProfileScreen />}
       </div>

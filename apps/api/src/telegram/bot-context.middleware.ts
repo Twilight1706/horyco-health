@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { ClsService } from 'nestjs-cls';
 import type { Context, MiddlewareFn } from 'telegraf';
+import { BusinessCustomerStatus } from '@eatfit/shared';
 import { ClientRepository } from '../clients/clients.repository';
 import { BusinessMembersRepository } from '../businesses/business-members.repository';
 import { BusinessCustomersRepository } from '../businesses/business-customers.repository';
@@ -69,8 +70,15 @@ export function createBotContextMiddleware(
 
         const client = await clients.findByTelegramId(telegramId);
         if (client) {
-          await customers.ensureExists(businessId, client.id);
           const membership = await members.findActive(businessId, client.id);
+          // Новый клиент бизнеса ждёт одобрения; сотрудники и админы платформы активны сразу.
+          await customers.ensureExists(
+            businessId,
+            client.id,
+            membership || client.isPlatformAdmin
+              ? BusinessCustomerStatus.Active
+              : BusinessCustomerStatus.Pending,
+          );
           const actor = extractActorFromClient(client, businessId, telegramId, membership);
           cls.set('actor', actor);
           setCachedActor(businessId, telegramId, actor, now);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { phoneLookupVariants } from '@eatfit/shared';
+import { BusinessCustomerStatus, phoneLookupVariants } from '@eatfit/shared';
 import { EntityTarget, In, IsNull, Not } from 'typeorm';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
@@ -78,6 +78,7 @@ export class ClientRepository extends TransactionalRepository<Client> {
       ordersCount: number;
       lastOrderAt: Date | null;
       balance: string;
+      status: BusinessCustomerStatus;
     }>
   > {
     const params: unknown[] = [businessId];
@@ -91,11 +92,13 @@ export class ClientRepository extends TransactionalRepository<Client> {
       orders_count: string;
       last_order_at: string | null;
       balance: string;
+      status: BusinessCustomerStatus;
     }> = await this.txHost.tx.query(
       `SELECT c.id,
               bc.orders_count,
               bc.last_order_at,
-              bc.balance::text AS balance
+              bc.balance::text AS balance,
+              bc.status AS status
        FROM clients c
        INNER JOIN business_customers bc ON bc.client_id = c.id AND bc.business_id = $1
        WHERE 1=1 ${filter}
@@ -115,6 +118,7 @@ export class ClientRepository extends TransactionalRepository<Client> {
           ordersCount: Number(row.orders_count ?? 0),
           lastOrderAt: row.last_order_at ? new Date(row.last_order_at) : null,
           balance: row.balance ?? '0',
+          status: row.status ?? BusinessCustomerStatus.Active,
         };
       })
       .filter((v): v is NonNullable<typeof v> => v != null);

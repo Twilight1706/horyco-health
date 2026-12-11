@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Tab = 'menu' | 'cart' | 'orders' | 'profile';
+export type Tab = 'menu' | 'tariffs' | 'orders' | 'profile';
 
 interface UiState {
   tab: Tab;

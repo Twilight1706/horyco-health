@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 
@@ -7,9 +7,10 @@ import { CreateOrderDto } from './dto/create-order.dto';
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
+  /** Клиенты больше не оформляют заказы сами — заказы создаёт администратор (POST /admin/orders). */
   @Post()
-  create(@Body() dto: CreateOrderDto) {
-    return this.orders.create(dto);
+  create(@Body() _dto: CreateOrderDto) {
+    throw new ForbiddenException('Заказы оформляет администратор / Buyurtmalarni administrator rasmiylashtiradi');
   }
 
   @Get()
