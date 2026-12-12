@@ -213,6 +213,12 @@ const dict = {
   fin_by_category: { ru: 'Расходы по категориям', uz: 'Kategoriya bo‘yicha xarajat' },
   fin_by_day: { ru: 'По дням', uz: 'Kunlar bo‘yicha' },
   fin_top_items: { ru: 'Что продаётся', uz: 'Nima sotilmoqda' },
+  ord_delete: { ru: 'Удалить заказ', uz: 'Buyurtmani o‘chirish' },
+  ord_delete_confirm: {
+    ru: 'Удалить заказ? Он пропадёт из истории и статистики, а оплата с баланса вернётся клиенту.',
+    uz: 'Buyurtma o‘chirilsinmi? U tarix va statistikadan yo‘qoladi, balansdan to‘langan pul mijozga qaytariladi.',
+  },
+  ord_deleted: { ru: 'Заказ удалён', uz: 'Buyurtma o‘chirildi' },
   adm_add_client: { ru: 'Добавить клиента', uz: 'Mijoz qo‘shish' },
   adm_client_pending: { ru: 'Ожидает одобрения', uz: 'Tasdiq kutmoqda' },
   adm_client_blocked: { ru: 'Заблокирован', uz: 'Bloklangan' },

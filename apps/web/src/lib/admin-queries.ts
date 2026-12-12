@@ -43,6 +43,13 @@ export function useAdminOrders(poll = true) {
     refetchInterval: poll ? 15_000 : false,
   });
 }
+export function useDeleteOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ deleted: true }>(`/admin/orders/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
 export function useTransition() {
   const qc = useQueryClient();
   return useMutation({

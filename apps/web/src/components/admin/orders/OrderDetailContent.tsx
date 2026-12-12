@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { OrderStatus, PaymentMethod } from '@eatfit/shared';
 import { MapPin, Phone } from 'lucide-react';
-import { useAdminOrders, useTransition } from '@/lib/admin-queries';
+import { useAdminOrders, useDeleteOrder, useTransition } from '@/lib/admin-queries';
+import { toast } from 'sonner';
 import { useT, useStatusText, type I18nKey } from '@/lib/i18n';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/button';
@@ -62,6 +63,8 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
   const { data: orders } = useAdminOrders();
   const tr = useTransition();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const del = useDeleteOrder();
 
   const order = orders?.find((o) => o.id === orderId);
 
@@ -113,6 +116,9 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
                 {t('act_cancel')}
               </Button>
             ) : null}
+            <Button variant="outline" disabled={del.isPending} onClick={() => setDeleteOpen(true)}>
+              {t('ord_delete')}
+            </Button>
           </div>
         }
       >
@@ -197,6 +203,35 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
               }}
             >
               {t('bo_cancel_confirm_yes')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('ord_delete')} #{order.number}</DialogTitle>
+            <DialogDescription>{t('ord_delete_confirm')}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              {t('bo_cancel_confirm_no')}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={del.isPending}
+              onClick={() =>
+                del.mutate(order.id, {
+                  onSuccess: () => {
+                    toast.success(t('ord_deleted'));
+                    setDeleteOpen(false);
+                    router.push('/b/orders');
+                  },
+                  onError: (e) => toast.error((e as Error).message || t('error_generic')),
+                })
+              }
+            >
+              {t('ord_delete')}
             </Button>
           </DialogFooter>
         </DialogContent>

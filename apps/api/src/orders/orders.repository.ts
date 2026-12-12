@@ -59,4 +59,9 @@ export class OrderRepository extends TransactionalRepository<Order> {
   save(order: Order): Promise<Order> {
     return this.repo.save(order);
   }
+
+  async remove(businessId: string, order: Order): Promise<void> {
+    if (order.businessId !== businessId) return; // изоляция тенантов: чужой заказ не трогаем
+    await this.repo.remove(order);
+  }
 }

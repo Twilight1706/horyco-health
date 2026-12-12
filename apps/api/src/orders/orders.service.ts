@@ -324,6 +324,22 @@ export class OrdersService {
     return { response, orderId: order.id, status: to, businessId: order.businessId };
   }
 
+  /**
+   * Удаление ошибочного заказа админом: деньги возвращаются на баланс клиента (если платили
+   * с баланса; повторный возврат невозможен), заказ и его позиции пропадают из истории и статистики.
+   * В журнале баланса остаются парные записи «покупка» и «возврат» — для аудита.
+   */
+  @Transactional()
+  async deleteOrder(id: string): Promise<{ deleted: true }> {
+    const actor = this.actorCtx.getOrThrow();
+    const order = await this.loadForUpdateOrThrow(actor.businessId, id);
+    if (order.paymentMethod === PaymentMethod.Balance) {
+      await this.balance.refund(order.clientId, order.businessId, order.total, order.id);
+    }
+    await this.orders.remove(actor.businessId, order);
+    return { deleted: true };
+  }
+
   private async loadForUpdateOrThrow(businessId: string, id: string): Promise<Order> {
     const order = await this.orders.findByIdForUpdate(businessId, id);
     if (!order) {

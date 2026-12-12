@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { SKIP_ALL_THROTTLE } from '../../common/throttler/throttle-names';
 import { Role } from '@eatfit/shared';
@@ -30,6 +30,13 @@ export class OrdersAdminController {
   @Get(':id')
   getOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.orders.getAdmin(id);
+  }
+
+  /** Удалить ошибочный заказ (возврат денег на баланс, исчезает из статистики). */
+  @Roles(Role.Admin)
+  @Delete(':id')
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.deleteOrder(id);
   }
 
   // Конкретные права на переход проверяет FSM (assertTransition) по роли актора.
