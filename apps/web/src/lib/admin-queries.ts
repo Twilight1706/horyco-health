@@ -261,6 +261,14 @@ export function useCreateAdminClient() {
   });
 }
 
+export function useClientHistory(id: string | undefined) {
+  return useQuery({
+    queryKey: ['admin', 'client-history', id],
+    queryFn: () => api<import('@/components/HistoryList').HistoryEntry[]>(`/admin/clients/${id}/history`),
+    enabled: Boolean(id),
+  });
+}
+
 export function useApproveClient() {
   const qc = useQueryClient();
   return useMutation({

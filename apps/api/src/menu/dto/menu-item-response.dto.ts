@@ -22,6 +22,7 @@ export class MenuItemResponseDto {
   unitDefault: number | null;
   hasPhoto: boolean;
   isActive: boolean;
+  saleGroup: 'tariff' | 'item' | 'delivery' | null;
   days: number[];
   // Подробные поля (для детальной карточки).
   weightGrams: number | null;
@@ -61,6 +62,7 @@ export class MenuItemResponseDto {
     this.unitDefault = item.unitDefault ?? null;
     this.hasPhoto = Boolean(item.photoFileId || item.photoUrl || item.photoMime);
     this.isActive = item.isActive;
+    this.saleGroup = item.saleGroup ?? null;
     this.days = item.days ?? [];
     this.weightGrams = item.weightGrams ?? null;
     this.price2 = item.price2 ? item.price2.toString() : null;

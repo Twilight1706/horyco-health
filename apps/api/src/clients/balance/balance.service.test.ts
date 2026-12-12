@@ -211,3 +211,60 @@ describe('BalanceService', () => {
     );
   });
 });
+
+// ─────────────────────────── Уведомление о низком балансе ───────────────────────────
+
+describe('BalanceService low-balance notification', () => {
+  const BIZ = 'biz-n';
+  const CID = 'client-n';
+
+  function build() {
+    const sent: string[] = [];
+    const clients = {
+      async findById(id: string) {
+        return { id, telegramId: '555', language: 'ru' };
+      },
+    };
+    const notifier = {
+      async notifyUser(_biz: string, _tg: string, text: string) {
+        sent.push(text);
+      },
+    };
+    const svc = new BalanceService(
+      clients as never,
+      new FakeBusinessCustomersRepository() as never,
+      new FakeBalanceRepository() as never,
+      notifier as never,
+    );
+    return { svc, sent };
+  }
+
+  it('notifies once when balance falls below the threshold, not on every charge', async () => {
+    const { svc, sent } = build();
+    await deposit(svc, CID, BIZ, Money.fromMajor(150_000));
+
+    await charge(svc, CID, BIZ, Money.fromMajor(30_000), 'o1'); // 120 000 — выше порога
+    assert.equal(sent.length, 0);
+
+    await charge(svc, CID, BIZ, Money.fromMajor(30_000), 'o2'); // 90 000 — пересекли 100 000
+    assert.equal(sent.length, 1);
+    assert.match(sent[0], /ниже 100 000/);
+
+    await charge(svc, CID, BIZ, Money.fromMajor(10_000), 'o3'); // 80 000 — уже ниже, без повтора
+    assert.equal(sent.length, 1);
+  });
+
+  it('sends a separate message when the balance goes negative', async () => {
+    const { svc, sent } = build();
+    await deposit(svc, CID, BIZ, Money.fromMajor(50_000));
+    await charge(svc, CID, BIZ, Money.fromMajor(80_000), 'o4'); // 50 000 → −30 000
+    assert.equal(sent.length, 1);
+    assert.match(sent[0], /в минус/);
+  });
+
+  it('does not notify on deposits', async () => {
+    const { svc, sent } = build();
+    await deposit(svc, CID, BIZ, Money.fromMajor(10_000));
+    assert.equal(sent.length, 0);
+  });
+});

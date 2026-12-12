@@ -30,10 +30,10 @@ export function OrdersScreen() {
       <EmptyState
         icon={ClipboardList}
         title={t('no_orders')}
-        subtitle={t('browse_menu')}
+        subtitle={t('nav_tariffs')}
         action={
-          <Button variant="primary" onClick={() => setTab('menu')}>
-            {t('browse_menu')}
+          <Button variant="primary" onClick={() => setTab('tariffs')}>
+            {t('nav_tariffs')}
           </Button>
         }
       />

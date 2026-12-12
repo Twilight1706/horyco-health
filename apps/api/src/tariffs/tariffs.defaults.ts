@@ -28,3 +28,20 @@ export const TARIFF_NOTES = {
   ru: 'При покупке недельного пакета — скидка 50% на курьерскую услугу. Обычная доставка — 10 000 сум, для недельного пакета — 5 000 сум.',
   uz: 'Haftalik paket xaridida kuryer xizmatiga 50% chegirma taqdim etiladi. Oddiy kuryer xizmati — 10 000 so‘m, haftalik paket uchun — 5 000 so‘m.',
 };
+
+/** Позиции «быстрой продажи» в админке (кроме тарифов): цены задал владелец. */
+export interface BaseProductSeed {
+  group: 'item' | 'delivery';
+  category: 'main' | 'drink' | 'dessert';
+  nameRu: string;
+  nameUz: string;
+  price: number;
+}
+
+export const BASE_PRODUCTS: BaseProductSeed[] = [
+  { group: 'item', category: 'main', nameRu: 'Основное блюдо', nameUz: 'Asosiy taom', price: 45_000 },
+  { group: 'item', category: 'main', nameRu: 'Салат', nameUz: 'Salat', price: 40_000 },
+  { group: 'item', category: 'dessert', nameRu: 'Десерт', nameUz: 'Desert', price: 20_000 },
+  { group: 'item', category: 'drink', nameRu: 'Сок', nameUz: 'Sok', price: 20_000 },
+  { group: 'delivery', category: 'main', nameRu: 'Курьерская доставка', nameUz: 'Kuryer xizmati', price: 10_000 },
+];

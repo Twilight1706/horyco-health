@@ -4,7 +4,7 @@ export class DepositResponseDto {
   id: string;
   clientId: string;
   amount: string;
-  adminTelegramId: string;
+  adminTelegramId: string | null;
   createdAt: Date;
 
   constructor(d: Deposit) {

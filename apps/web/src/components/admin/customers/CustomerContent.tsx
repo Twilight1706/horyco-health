@@ -10,6 +10,7 @@ import {
   useApproveClient,
   useBlockClient,
   useDeleteClient,
+  useClientHistory,
 } from '@/lib/admin-queries';
 import { useClientCrm, useClientOrders } from '@/lib/offers-queries';
 import { useT, useStatusText } from '@/lib/i18n';
@@ -18,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { HistoryList } from '@/components/HistoryList';
 import { Field, FormPageLayout } from '@/components/admin/ui';
 import { toast } from 'sonner';
 
@@ -32,6 +34,7 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
   const block = useBlockClient();
   const remove = useDeleteClient();
   const { data: crm } = useClientCrm(clientId);
+  const { data: history } = useClientHistory(clientId);
   const { data: clientOrders } = useClientOrders(clientId);
   const [amount, setAmount] = useState('');
   const amountRef = useRef<HTMLInputElement>(null);
@@ -190,6 +193,11 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
             ))}
           </div>
         ) : null}
+
+        <div className="space-y-2">
+          <h3 className="text-base font-semibold">{t('hist_title')}</h3>
+          <HistoryList entries={history} />
+        </div>
       </div>
     </FormPageLayout>
   );

@@ -13,6 +13,7 @@ import {
 } from '@/lib/admin-queries';
 import { useAdminCombosForOffers } from '@/lib/offers-queries';
 import { ProductComposer, type ComposerLine } from '@/components/backoffice/ProductComposer';
+import { QuickSellPanel } from '@/components/backoffice/QuickSellPanel';
 import { FormPageLayout } from '@/components/admin/ui';
 import { useT } from '@/lib/i18n';
 import { formatMoney } from '@/lib/format';
@@ -44,7 +45,7 @@ export function CreateOrderTab({ initialClientIds = [] }: Props) {
   );
   const [selected, setSelected] = useState<Set<string>>(new Set(initialClientIds));
   const [composition, setComposition] = useState<ComposeLine[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.OnDelivery);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.Balance);
   const [comment, setComment] = useState('');
 
   const estimatedTotal = useMemo(() => {
@@ -156,6 +157,14 @@ export function CreateOrderTab({ initialClientIds = [] }: Props) {
         </TabsContent>
 
         <TabsContent value="basket" className="space-y-4">
+          <QuickSellPanel menu={menu} lines={composition} onLinesChange={setComposition} />
+          <div className="flex items-center justify-between rounded-md border px-3 py-2 text-sm font-semibold">
+            <span>{t('qs_total')}</span>
+            <span className="tabular-nums">
+              {formatMoney(String(estimatedTotal))} {t('currency')}
+            </span>
+          </div>
+          <h3 className="text-sm font-semibold">{t('qs_other')}</h3>
           <ProductComposer
             lines={composition}
             onLinesChange={setComposition}

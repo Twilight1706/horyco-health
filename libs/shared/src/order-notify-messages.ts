@@ -23,8 +23,8 @@ const ORDER_NOTIFY_MESSAGES: Partial<Record<OrderStatus, Record<Language, string
     uz: 'tayyor, kuryerga topshiramiz 🍽',
   },
   [OrderStatus.Delivering]: {
-    ru: 'Курьер выехал! 🚗',
-    uz: 'Kuryer yo‘lga chiqdi! 🚗',
+    ru: 'Курьер забрал ваш заказ и выехал! 🚗',
+    uz: 'Kuryer buyurtmangizni oldi va yo‘lga chiqdi! 🚗',
   },
   [OrderStatus.Done]: {
     ru: 'Заказ доставлен. Приятного аппетита! 🙏',

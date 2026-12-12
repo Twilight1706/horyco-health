@@ -20,6 +20,15 @@ export class ReportsRepository {
     return this.txHost.tx;
   }
 
+  /** Сумма расходов за локальную дату (YYYY-MM-DD). */
+  async expensesOnDate(businessId: string, isoDate: string): Promise<number> {
+    const rows: Array<{ total: string }> = await this.m.query(
+      `SELECT COALESCE(SUM(amount), 0)::text AS total FROM expenses WHERE business_id = $1 AND spent_on = $2`,
+      [businessId, isoDate],
+    );
+    return Number(rows[0]?.total ?? 0);
+  }
+
   /** Заказы, созданные в [start, end). */
   ordersInRange(businessId: string, start: Date, end: Date): Promise<Order[]> {
     return this.m

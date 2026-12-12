@@ -54,6 +54,7 @@ export interface MenuItemDto {
   unitDefault: number | null;
   hasPhoto: boolean;
   isActive: boolean;
+  saleGroup?: 'tariff' | 'item' | 'delivery' | null;
   days: number[];
   weightGrams: number | null;
   price2: string | null;
@@ -149,7 +150,7 @@ export interface DepositDto {
   id: string;
   clientId: string;
   amount: string;
-  adminTelegramId: string;
+  adminTelegramId: string | null;
   createdAt: string;
 }
 

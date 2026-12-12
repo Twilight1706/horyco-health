@@ -126,6 +126,10 @@ export class MenuItem extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   tipUz!: string | null;
 
+  /** Группа «быстрой продажи» в админке: tariff | item | delivery (null — обычное блюдо). */
+  @Column({ type: 'varchar', nullable: true })
+  saleGroup!: 'tariff' | 'item' | 'delivery' | null;
+
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 

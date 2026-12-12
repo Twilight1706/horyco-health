@@ -22,6 +22,7 @@ import {
 } from '../combos/entities/combo.entity';
 
 import { Tariff } from '../tariffs/entities/tariff.entity';
+import { Expense } from '../expenses/entities/expense.entity';
 
 export const ENTITIES = [
   Business,
@@ -44,4 +45,5 @@ export const ENTITIES = [
   ComboSlotOption,
   ComboModifierGroup,
   Tariff,
+  Expense,
 ];

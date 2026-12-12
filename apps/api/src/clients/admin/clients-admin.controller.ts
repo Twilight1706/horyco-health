@@ -41,6 +41,11 @@ export class ClientsAdminController {
     return Promise.all(rows.map((o) => this.orders.getAdmin(o.id)));
   }
 
+  @Get(':id/history')
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.clients.historyForAdmin(id);
+  }
+
   /** Одобрить нового клиента (заявка из бота/Mini App). */
   @Post(':id/approve')
   approve(@Param('id', ParseUUIDPipe) id: string) {

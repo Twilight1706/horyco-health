@@ -14,6 +14,8 @@ import {
   PlusCircle,
   UserCog,
   MoreHorizontal,
+  Receipt,
+  BarChart3,
 } from 'lucide-react';
 
 export type BackofficeNavId =
@@ -27,6 +29,8 @@ export type BackofficeNavId =
   | 'settings'
   | 'onboarding'
   | 'staff'
+  | 'expenses'
+  | 'stats'
   | 'more';
 
 export interface NavItem {
@@ -58,6 +62,20 @@ export const BACKOFFICE_NAV: NavItem[] = [
     icon: Users,
     roles: [MemberRole.Owner, MemberRole.Manager],
     primary: true,
+  },
+  {
+    id: 'expenses',
+    href: '/b/expenses/',
+    labelKey: 'nav_expenses',
+    icon: Receipt,
+    roles: [MemberRole.Owner, MemberRole.Manager, MemberRole.Cook],
+  },
+  {
+    id: 'stats',
+    href: '/b/stats/',
+    labelKey: 'nav_finance',
+    icon: BarChart3,
+    roles: [MemberRole.Owner, MemberRole.Manager],
   },
   {
     id: 'offers',

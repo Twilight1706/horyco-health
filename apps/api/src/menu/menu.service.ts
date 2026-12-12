@@ -7,6 +7,7 @@ import { NotFoundError } from '../common/errors/domain-error';
 import { Money } from '../common/money/money';
 import { currentIsoWeekday } from '../common/time/weekday';
 import { MenuRepository } from './menu.repository';
+import { TariffsService } from '../tariffs/tariffs.service';
 import { MenuItem } from './entities/menu-item.entity';
 import { ModifiersService } from '../modifiers/modifiers.service';
 import { CreateMenuItemDto } from './dto/create-menu-item.dto';
@@ -22,6 +23,7 @@ export class MenuService {
     private readonly actorCtx: ActorContextService,
     private readonly defaultBusiness: DefaultBusinessService,
     private readonly modifiers: ModifiersService,
+    private readonly tariffs: TariffsService,
   ) {}
 
   /** Резолв businessId: из актора (API) или дефолтный (публичная витрина — актора нет). */
@@ -53,6 +55,8 @@ export class MenuService {
 
   async listAll(): Promise<MenuItemResponseDto[]> {
     const bizId = await this.bizId();
+    // Тарифы, базовые позиции и доставка для кнопок «быстрой продажи» в админке.
+    await this.tariffs.ensureCatalog(bizId);
     const items = await this.repo.findAll(bizId);
     return items.map((i) => new MenuItemResponseDto(i));
   }

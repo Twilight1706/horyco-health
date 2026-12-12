@@ -14,6 +14,12 @@ export class ClientsController {
     return this.clients.getMyProfile();
   }
 
+  /** История пополнений и покупок с датами. */
+  @Get('history')
+  history() {
+    return this.clients.myHistory();
+  }
+
   @Put()
   @AllowPending()
   update(@Body() dto: UpdateProfileDto) {

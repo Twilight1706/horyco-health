@@ -1,11 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
-import { BalanceTransactionType } from '@eatfit/shared';
+import { BalanceTransactionType, Language } from '@eatfit/shared';
 import { NotFoundError } from '../../common/errors/domain-error';
 import { Money } from '../../common/money/money';
 import { ClientRepository } from '../clients.repository';
 import { BusinessCustomersRepository } from '../../businesses/business-customers.repository';
 import { BalanceRepository } from './balance.repository';
+import { INotifier, NOTIFIER } from '../../common/notifications/notifier';
+import { formatSum } from '../../telegram/tariffs-format';
+
+/** Порог низкого баланса: при падении ниже клиент получает уведомление в Telegram. */
+export const LOW_BALANCE_THRESHOLD = Number(process.env.LOW_BALANCE_THRESHOLD ?? 100_000);
 
 /**
  * Единственная точка изменения баланса (архитектура §Деньги). Кошелёк — строка
@@ -20,6 +25,7 @@ export class BalanceService {
     private readonly clients: ClientRepository,
     private readonly wallets: BusinessCustomersRepository,
     private readonly ledger: BalanceRepository,
+    @Optional() @Inject(NOTIFIER) private readonly notifier?: INotifier,
   ) {}
 
   /** Пополнение (только админом — вызывается из DepositsService). */
@@ -102,6 +108,7 @@ export class BalanceService {
     }
 
     // Баланс может уходить в минус: клиент оплачивает позже, долг виден в карточке клиента.
+    const previousBalance = wallet.balance;
     const newBalance = wallet.balance.add(delta);
 
     wallet.balance = newBalance;
@@ -115,7 +122,38 @@ export class BalanceService {
       orderId,
       idempotencyKey,
     });
+    if (delta.isNegative()) {
+      this.notifyLowBalance(businessId, client, previousBalance, newBalance);
+    }
     return { balance: newBalance, applied: true };
+  }
+
+  /**
+   * Уведомление клиенту, когда баланс пересёк порог (ниже 100 000) или ушёл в минус.
+   * Только в момент пересечения — без спама при каждом следующем списании.
+   */
+  private notifyLowBalance(
+    businessId: string,
+    client: { telegramId: string | null; language?: Language | null },
+    before: Money,
+    after: Money,
+  ): void {
+    if (!this.notifier || !client.telegramId) return;
+    const threshold = LOW_BALANCE_THRESHOLD;
+    const crossedDebt = !before.isNegative() && after.isNegative();
+    const crossedLow = Number(before.toString()) >= threshold && Number(after.toString()) < threshold;
+    if (!crossedDebt && !crossedLow) return;
+
+    const uz = client.language === Language.Uz;
+    const bal = formatSum(after.toString());
+    const text = crossedDebt
+      ? uz
+        ? `⚠️ Balansingiz minusga tushdi: ${bal} so‘m. Iltimos, hisobingizni to‘ldiring.`
+        : `⚠️ Ваш баланс ушёл в минус: ${bal} сум. Пожалуйста, пополните баланс.`
+      : uz
+        ? `⚠️ Balansingiz ${formatSum(threshold)} so‘mdan kam: ${bal} so‘m. Iltimos, hisobingizni to‘ldiring.`
+        : `⚠️ Ваш баланс ниже ${formatSum(threshold)} сум: ${bal} сум. Пожалуйста, пополните баланс.`;
+    void this.notifier.notifyUser(businessId, client.telegramId, text).catch(() => undefined);
   }
 }
 

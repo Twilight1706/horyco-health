@@ -34,7 +34,7 @@ describe('orderClientNotifyMessage', () => {
       orderNumber: 5,
       address: 'Подъезд 2',
     });
-    assert.match(msg!, /Курьер выехал/i);
+    assert.match(msg!, /Курьер забрал/i);
     assert.match(msg!, /Подъезд 2/);
   });
 

@@ -80,7 +80,7 @@ export class DepositsService {
       businessId,
       clientId: target.id,
       amount,
-      adminTelegramId: admin.telegramId,
+      adminTelegramId: admin.telegramId || null,
     });
 
     return {

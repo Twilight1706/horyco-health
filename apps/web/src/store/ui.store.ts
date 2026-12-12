@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Tab = 'menu' | 'tariffs' | 'orders' | 'profile';
+export type Tab = 'tariffs' | 'orders' | 'profile';
 
 interface UiState {
   tab: Tab;
@@ -21,7 +21,7 @@ interface UiState {
 
 /** Активная вкладка Mini App (клиентский роутинг без next-router). */
 export const useUiStore = create<UiState>((set) => ({
-  tab: 'menu',
+  tab: 'tariffs',
   setTab: (tab) => set({ tab }),
   detailId: null,
   editLineId: null,

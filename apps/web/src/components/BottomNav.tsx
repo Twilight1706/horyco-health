@@ -1,12 +1,11 @@
 'use client';
 
-import { ClipboardList, CreditCard, User, UtensilsCrossed } from 'lucide-react';
+import { ClipboardList, CreditCard, User } from 'lucide-react';
 import { useUiStore, type Tab } from '@/store/ui.store';
 import { useT, type I18nKey } from '@/lib/i18n';
 import { haptic } from '@/lib/telegram';
 
-const ITEMS: { tab: Tab; key: I18nKey; Icon: typeof UtensilsCrossed }[] = [
-  { tab: 'menu', key: 'nav_menu', Icon: UtensilsCrossed },
+const ITEMS: { tab: Tab; key: I18nKey; Icon: typeof CreditCard }[] = [
   { tab: 'tariffs', key: 'nav_tariffs', Icon: CreditCard },
   { tab: 'orders', key: 'nav_orders', Icon: ClipboardList },
   { tab: 'profile', key: 'nav_profile', Icon: User },
@@ -22,7 +21,7 @@ export function BottomNav() {
   };
 
   return (
-    <nav className="nav" aria-label={t('nav_menu')}>
+    <nav className="nav" aria-label={t('nav_tariffs')}>
       {ITEMS.map(({ tab: itemTab, key, Icon }) => {
         const active = tab === itemTab;
         const label = t(key);

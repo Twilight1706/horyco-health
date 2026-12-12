@@ -7,7 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Language, normalizePhone } from '@eatfit/shared';
 import { useAuthStore } from '@/store/auth.store';
-import { useUpdateProfile } from '@/lib/queries';
+import { useUpdateProfile, useMyHistory } from '@/lib/queries';
+import { HistoryList } from '@/components/HistoryList';
 import { ApiError } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { haptic } from '@/lib/telegram';
@@ -28,6 +29,7 @@ export function ProfileScreen() {
   const t = useT();
   const client = useAuthStore((s) => s.client)!;
   const update = useUpdateProfile();
+  const { data: history } = useMyHistory();
   const [saved, setSaved] = useState(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,6 +98,13 @@ export function ProfileScreen() {
       <div className="balance-card">
         <div className="balance-card-label">{t('balance')}</div>
         <PriceTag amount={client.balance} className="balance-card-value" />
+      </div>
+
+      <div className="form-section">
+        <h3 className="screen-title" style={{ fontSize: 16 }}>
+          {t('hist_title')}
+        </h3>
+        <HistoryList entries={history} />
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)}>

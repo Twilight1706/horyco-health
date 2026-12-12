@@ -11,6 +11,8 @@ import { OffersModule } from '../offers/offers.module';
 import { DepositsModule } from '../deposits/deposits.module';
 import { SettingsModule } from '../settings/settings.module';
 import { TariffsModule } from '../tariffs/tariffs.module';
+import { ExpensesModule } from '../expenses/expenses.module';
+import { AdminBotService } from './admin-bot.service';
 import { TelegramNotifier } from './telegram-notifier';
 import { MenuPublishService } from './menu-publish.service';
 import { MenuPublishController } from './menu-publish.controller';
@@ -43,6 +45,7 @@ import { BotConnectorService } from './bot-connector.service';
     forwardRef(() => DepositsModule),
     SettingsModule,
     TariffsModule,
+    ExpensesModule,
   ],
   controllers: [MenuPublishController, TelegramWebhookController],
   providers: [
@@ -66,6 +69,7 @@ import { BotConnectorService } from './bot-connector.service';
     UpdateDedupeService,
     WebhookDispatchService,
     BroadcastService,
+    AdminBotService,
   ],
   exports: [NOTIFIER, OFFER_BROADCASTER, BOT_CONNECTOR, BotRegistryService, BotHealthService, BotLifecycleService, BroadcastService, WebhookDispatchService],
 })

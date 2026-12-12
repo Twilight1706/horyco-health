@@ -13,6 +13,8 @@ interface DayRange {
   start: Date;
   end: Date;
   label: string;
+  /** Локальная дата YYYY-MM-DD. */
+  iso: string;
 }
 
 /**
@@ -67,7 +69,7 @@ export class ReportsService implements OnModuleInit {
       throw new Error('Бизнес не найден для отчёта');
     }
     const offset = business.tzOffsetHours;
-    const { start, end, label } = this.dayRange(offset);
+    const { start, end, label, iso } = this.dayRange(offset);
 
     const orders = await this.repo.ordersInRange(business.id, start, end);
     const done = orders.filter((o) => o.status === OrderStatus.Done);
@@ -90,7 +92,10 @@ export class ReportsService implements OnModuleInit {
       const name = it.menuItem?.nameRu ?? '—';
       byDish.set(name, (byDish.get(name) ?? 0) + it.quantity);
     }
-    const top = [...byDish.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const sold = [...byDish.entries()].sort((a, b) => b[1] - a[1]);
+    const unitsSold = sold.reduce((sum, [, qty]) => sum + qty, 0);
+    const expenses = await this.repo.expensesOnDate(business.id, iso);
+    const profit = Number(revenue.toString()) - expenses;
 
     const deposits = await this.repo.depositsInRange(business.id, start, end);
     let depSum = Money.zero();
@@ -111,12 +116,17 @@ export class ReportsService implements OnModuleInit {
       `🧮 Средний чек: ${esc(formatMoney(avg))} сум`,
       '─────────────────',
     ];
-    if (top.length) {
-      lines.push('🏆 Топ блюд:');
-      top.forEach(([name, qty], i) => lines.push(`${i + 1}. ${esc(name)} — ${qty}`));
+    lines.push(`🍽 Продано всего: <b>${unitsSold} шт.</b>`);
+    if (sold.length) {
+      sold.forEach(([name, qty]) => lines.push(`• ${esc(name)} — ${qty}`));
     } else {
-      lines.push('🏆 Топ блюд: —');
+      lines.push('• —');
     }
+    lines.push('─────────────────');
+    lines.push(`💸 Расходы за день: ${esc(formatMoney(expenses))} сум`);
+    lines.push(
+      `${profit >= 0 ? '📈' : '📉'} ${profit >= 0 ? 'Прибыль' : 'Убыток'} за день: <b>${esc(formatMoney(profit))} сум</b>`,
+    );
     lines.push('─────────────────');
     lines.push(`➕ Пополнений: ${deposits.length} на ${esc(money(depSum))} сум`);
     lines.push(`👥 Новых клиентов: ${newClients}`);
@@ -142,10 +152,12 @@ export class ReportsService implements OnModuleInit {
     const day = d.getUTCDate();
     const startUtcMs = Date.UTC(y, m, day) - offsetHours * 3_600_000;
     const label = `${String(day).padStart(2, '0')}.${String(m + 1).padStart(2, '0')}.${y}`;
+    const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     return {
       start: new Date(startUtcMs),
       end: new Date(startUtcMs + 24 * 3_600_000),
       label,
+      iso,
     };
   }
 }

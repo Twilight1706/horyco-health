@@ -27,6 +27,6 @@ export class Deposit extends BaseEntity {
   amount!: Money;
 
   // Telegram id админа, выполнившего пополнение (баланс пополняют только админы).
-  @Column({ type: 'bigint' })
-  adminTelegramId!: string;
+  @Column({ type: 'bigint', nullable: true })
+  adminTelegramId!: string | null;
 }

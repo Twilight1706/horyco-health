@@ -58,6 +58,14 @@ export interface TariffsResponse {
   notes: { ru: string; uz: string };
 }
 
+/** История пополнений и покупок текущего клиента (с датами). */
+export function useMyHistory() {
+  return useQuery({
+    queryKey: ['me', 'history'],
+    queryFn: () => api<import('@/components/HistoryList').HistoryEntry[]>('/me/history'),
+  });
+}
+
 /** Тарифы — справочная информация для клиента. */
 export function useTariffs() {
   return useQuery({ queryKey: ['tariffs'], queryFn: () => api<TariffsResponse>('/tariffs') });

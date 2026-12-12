@@ -5,6 +5,7 @@ import { ActorContextService } from '../common/cls/actor-context.service';
 import { ConflictError, ForbiddenError, NotFoundError } from '../common/errors/domain-error';
 import { INotifier, NOTIFIER } from '../common/notifications/notifier';
 import { BusinessMembersRepository } from '../businesses/business-members.repository';
+import { BalanceRepository } from './balance/balance.repository';
 import { Money } from '../common/money/money';
 import { AnalyticsRepository } from '../analytics/analytics.repository';
 import { BusinessCustomersRepository } from '../businesses/business-customers.repository';
@@ -32,6 +33,7 @@ export class ClientsService {
     private readonly analyticsRepo: AnalyticsRepository,
     private readonly orders: OrderRepository,
     private readonly members: BusinessMembersRepository,
+    private readonly ledger: BalanceRepository,
     @Optional() @Inject(NOTIFIER) private readonly notifier?: INotifier,
   ) {}
 
@@ -193,6 +195,20 @@ export class ClientsService {
     }
     const rows = await this.orders.findByClient(actor.businessId, id);
     return rows.slice(0, limit);
+  }
+
+  /** История пополнений и покупок текущего клиента с точными датами. */
+  async myHistory() {
+    const actor = this.actorCtx.getOrThrow();
+    return this.ledger.historyWithOrders(actor.businessId, actor.userId);
+  }
+
+  /** История пополнений и покупок клиента (админ). */
+  async historyForAdmin(id: string) {
+    const actor = this.actorCtx.getOrThrow();
+    const wallet = await this.wallets.find(actor.businessId, id);
+    if (!wallet) throw new NotFoundError('Клиент не найден');
+    return this.ledger.historyWithOrders(actor.businessId, id);
   }
 
   /** Одобрить нового клиента (или вернуть заблокированного) — клиент получает уведомление в Telegram. */

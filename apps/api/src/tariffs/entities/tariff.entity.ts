@@ -47,6 +47,10 @@ export class Tariff extends BaseEntity {
   @Column({ type: 'int', default: 0 })
   sortOrder!: number;
 
+  /** Позиция меню, по которой этот тариф продаётся в админке (создаётся автоматически). */
+  @Column({ type: 'uuid', nullable: true })
+  menuItemId!: string | null;
+
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 }
