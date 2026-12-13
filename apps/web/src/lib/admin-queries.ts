@@ -276,6 +276,17 @@ export function useClientHistory(id: string | undefined) {
   });
 }
 
+export function useUpdateClient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; name?: string; phone?: string; address?: string }) => {
+      const { id, ...body } = v;
+      return api<ClientDto>(`/admin/clients/${id}`, { method: 'PUT', body });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin'] }),
+  });
+}
+
 export function useApproveClient() {
   const qc = useQueryClient();
   return useMutation({

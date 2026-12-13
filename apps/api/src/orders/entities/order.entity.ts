@@ -49,6 +49,13 @@ export class Order extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   comment!: string | null;
 
+  /** Кто создал заказ (админ/менеджер); null — клиент оформил сам. */
+  @Column({ type: 'uuid', nullable: true })
+  createdById!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  createdByName!: string | null;
+
   @Column({ type: 'enum', enum: PaymentMethod })
   paymentMethod!: PaymentMethod;
 

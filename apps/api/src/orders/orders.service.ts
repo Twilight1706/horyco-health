@@ -9,6 +9,7 @@ import {
   hasDeliveryInfo,
 } from '@eatfit/shared';
 import { ActorContextService } from '../common/cls/actor-context.service';
+import { AuditService } from '../audit/audit.service';
 import {
   ConflictError,
   ForbiddenError,
@@ -56,6 +57,7 @@ export class OrdersService {
     private readonly linePricing: LinePricingService,
     private readonly offersRepo: OffersRepository,
     @Inject(CART_STORE) private readonly cart: ICartStore,
+    private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateOrderDto, opts: CreateOrderOptions = {}): Promise<OrderResponseDto> {
@@ -124,6 +126,13 @@ export class OrdersService {
           { lines, targetClientId: clientId, skipCartClear: true },
         );
         created.push(order);
+        await this.audit.log({
+          action: 'order.create',
+          entityType: 'order',
+          entityId: order.id,
+          summary: `Заказ #${order.number} для ${order.customerName ?? clientId}: ${order.total} сум`,
+          details: { total: order.total, clientId },
+        });
       } catch (e) {
         failed.push({
           clientId,
@@ -232,9 +241,14 @@ export class OrdersService {
 
     const orderNumber = await this.businesses.allocateOrderNumber(businessId);
 
+    // Заказ создал сотрудник за клиента — запоминаем, кто именно (админ 1 / админ 2 ...).
+    const creator = opts.targetClientId ? await this.audit.currentActor() : null;
+
     const order = await this.orders.createOrder({
       businessId,
       orderNumber,
+      createdById: creator?.id ?? null,
+      createdByName: creator?.name ?? null,
       clientId,
       status: OrderStatus.Pending,
       total,
@@ -299,6 +313,13 @@ export class OrdersService {
 
   async transition(id: string, to: OrderStatus): Promise<OrderResponseDto> {
     const { response, orderId, status, businessId } = await this.transitionInTransaction(id, to);
+    await this.audit.log({
+      action: 'order.status',
+      entityType: 'order',
+      entityId: orderId,
+      summary: `Заказ #${response.number}: статус → ${to}`,
+      details: { status: to },
+    });
     await this.orderNotifications.dispatch(businessId, orderId, response, status);
     return response;
   }
@@ -336,6 +357,12 @@ export class OrdersService {
     if (order.paymentMethod === PaymentMethod.Balance) {
       await this.balance.refund(order.clientId, order.businessId, order.total, order.id);
     }
+    await this.audit.log({
+      action: 'order.delete',
+      entityType: 'order',
+      entityId: order.id,
+      summary: `Заказ #${order.orderNumber} удалён (${order.total.toString()} сум)`,
+    });
     await this.orders.remove(actor.businessId, order);
     return { deleted: true };
   }

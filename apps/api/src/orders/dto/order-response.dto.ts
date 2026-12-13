@@ -32,6 +32,7 @@ export class OrderResponseDto {
   comment: string | null;
   paymentMethod: PaymentMethod;
   createdAt: Date;
+  createdByName: string | null;
   customerName: string | null;
   customerPhone: string | null;
   items: OrderItemView[];
@@ -53,6 +54,7 @@ export class OrderResponseDto {
     this.comment = order.comment;
     this.paymentMethod = order.paymentMethod;
     this.createdAt = order.createdAt;
+    this.createdByName = order.createdByName ?? null;
     this.customerName = customer?.name ?? null;
     this.customerPhone = customer?.phone ?? null;
     this.offerId = order.offerId ?? null;

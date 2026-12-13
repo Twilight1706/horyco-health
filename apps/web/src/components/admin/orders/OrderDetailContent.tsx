@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { OrderStatus, PaymentMethod } from '@eatfit/shared';
 import { MapPin, Phone } from 'lucide-react';
 import { useAdminOrders, useDeleteOrder, useTransition } from '@/lib/admin-queries';
+import { canSetStatus, isManagerRole, useStaffRole } from '@/lib/staff-role';
 import { toast } from 'sonner';
 import { useT, useStatusText, type I18nKey } from '@/lib/i18n';
 import { formatMoney } from '@/lib/format';
@@ -65,6 +66,7 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const del = useDeleteOrder();
+  const role = useStaffRole();
 
   const order = orders?.find((o) => o.id === orderId);
 
@@ -76,7 +78,7 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
     return <p className="py-8 text-center text-muted-foreground">{t('loading')}</p>;
   }
 
-  const actions = NEXT[order.status];
+  const actions = NEXT[order.status]?.filter((a) => canSetStatus(role, a.status));
   const primary = actions?.find((a) => a.primary);
   const secondaryActions = actions?.filter((a) => !a.primary && a.status !== OrderStatus.Cancelled) ?? [];
   const canCancel = actions?.some((a) => a.status === OrderStatus.Cancelled);
@@ -116,9 +118,11 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
                 {t('act_cancel')}
               </Button>
             ) : null}
-            <Button variant="outline" disabled={del.isPending} onClick={() => setDeleteOpen(true)}>
-              {t('ord_delete')}
-            </Button>
+            {isManagerRole(role) ? (
+              <Button variant="outline" disabled={del.isPending} onClick={() => setDeleteOpen(true)}>
+                {t('ord_delete')}
+              </Button>
+            ) : null}
           </div>
         }
       >
@@ -127,6 +131,12 @@ export function OrderDetailContent({ orderId }: { orderId: string }) {
             <p>
               <span className="text-muted-foreground">{t('bo_order_customer')}: </span>
               <strong>{order.customerName}</strong>
+            </p>
+          ) : null}
+          {order.createdByName ? (
+            <p>
+              <span className="text-muted-foreground">{t('ord_created_by')}: </span>
+              <strong>{order.createdByName}</strong>
             </p>
           ) : null}
           {order.customerPhone ? (

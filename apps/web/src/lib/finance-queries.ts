@@ -78,3 +78,23 @@ export function isoDay(shift = 0): string {
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+export interface AuditRowDto {
+  id: string;
+  createdAt: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  summary: string;
+}
+
+export function useAudit(action?: string) {
+  return useQuery({
+    queryKey: ['admin', 'audit', action ?? ''],
+    queryFn: () => api<AuditRowDto[]>(`/admin/audit?limit=200${action ? `&action=${action}` : ''}`),
+    refetchInterval: 30_000,
+  });
+}

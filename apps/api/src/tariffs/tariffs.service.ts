@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Transactional, TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { ActorContextService } from '../common/cls/actor-context.service';
+import { AuditService } from '../audit/audit.service';
 import { NotFoundError } from '../common/errors/domain-error';
 import { Money } from '../common/money/money';
 import { TransactionalRepository } from '../common/database/transactional-repository';
@@ -126,6 +127,7 @@ export class TariffsService {
   constructor(
     private readonly repo: TariffsRepository,
     private readonly actorCtx: ActorContextService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Пояснения (скидка на доставку) на двух языках. */
@@ -169,6 +171,12 @@ export class TariffsService {
         saved.mealsPrice.add(saved.courierFee).toString(),
       );
     }
+    await this.audit.log({
+      action: 'tariff.update',
+      entityType: 'tariff',
+      entityId: saved.id,
+      summary: `Тариф ${saved.nameRu}: ${saved.mealsPrice.toString()} + ${saved.courierFee.toString()} сум`,
+    });
     return new TariffResponseDto(saved);
   }
 

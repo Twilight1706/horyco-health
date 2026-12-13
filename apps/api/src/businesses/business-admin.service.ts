@@ -1,5 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuditService } from '../audit/audit.service';
 import { Transactional } from '@nestjs-cls/transactional';
 import { randomBytes } from 'crypto';
 import { Telegraf } from 'telegraf';
@@ -45,6 +46,7 @@ export class BusinessAdminService {
     private readonly botTokens: BotTokenService,
     @Inject(BOT_CONNECTOR) private readonly botConnector: IBotConnector,
     private readonly defaultBusiness: DefaultBusinessService,
+    private readonly audit: AuditService,
   ) {
     this.encKey = parseEncKey(this.config.get<string>('security.tokenEncKey'));
   }
@@ -307,6 +309,12 @@ export class BusinessAdminService {
       });
     }
 
+    await this.audit.log({
+      action: 'staff.invite',
+      entityType: 'staff',
+      entityId: client.id,
+      summary: `Приглашён сотрудник ${client.name} (${dto.role})`,
+    });
     return new StaffMemberDto(member, client, business.botUsername);
   }
 
@@ -325,6 +333,12 @@ export class BusinessAdminService {
     await this.members.save(member);
     const client = await this.clients.findById(member.clientId);
     if (!client) throw new NotFoundError('Клиент не найден');
+    await this.audit.log({
+      action: 'staff.role',
+      entityType: 'staff',
+      entityId: client.id,
+      summary: `Роль сотрудника ${client.name}: ${dto.role}`,
+    });
     return new StaffMemberDto(member, client, business.botUsername);
   }
 
@@ -341,6 +355,12 @@ export class BusinessAdminService {
     member.status = MemberStatus.Removed;
     member.inviteToken = null;
     await this.members.save(member);
+    await this.audit.log({
+      action: 'staff.remove',
+      entityType: 'staff',
+      entityId: member.clientId,
+      summary: 'Сотрудник удалён из штата',
+    });
   }
 
   async listChats(): Promise<BusinessChatDto[]> {

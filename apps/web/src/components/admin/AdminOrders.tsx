@@ -110,6 +110,9 @@ export function AdminOrders() {
         render: (o) => (
           <div>
             <strong>#{o.number}</strong>
+            {o.createdByName ? (
+              <span className="ml-2 text-xs text-muted-foreground">✍ {o.createdByName}</span>
+            ) : null}
             {o.customerName ? (
               <span className="ml-2 text-muted-foreground">{o.customerName}</span>
             ) : null}

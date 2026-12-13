@@ -11,6 +11,7 @@ import {
   useBlockClient,
   useDeleteClient,
   useClientHistory,
+  useUpdateClient,
 } from '@/lib/admin-queries';
 import { useClientCrm, useClientOrders } from '@/lib/offers-queries';
 import { useT, useStatusText } from '@/lib/i18n';
@@ -33,6 +34,8 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
   const approve = useApproveClient();
   const block = useBlockClient();
   const remove = useDeleteClient();
+  const update = useUpdateClient();
+  const [edit, setEdit] = useState<{ name: string; phone: string; address: string } | null>(null);
   const { data: crm } = useClientCrm(clientId);
   const { data: history } = useClientHistory(clientId);
   const { data: clientOrders } = useClientOrders(clientId);
@@ -193,6 +196,59 @@ export function CustomerDetailContent({ clientId }: { clientId: string }) {
             ))}
           </div>
         ) : null}
+
+        <div className="space-y-2 rounded-lg border p-3">
+          <h3 className="text-base font-semibold">{t('cust_edit')}</h3>
+          {(() => {
+            const form = edit ?? {
+              name: crm.name ?? '',
+              phone: crm.phone ?? '',
+              address: crm.address ?? '',
+            };
+            return (
+              <>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input
+                    aria-label={t('cust_edit_name')}
+                    placeholder={t('cust_edit_name')}
+                    value={form.name}
+                    onChange={(e) => setEdit({ ...form, name: e.target.value })}
+                  />
+                  <Input
+                    aria-label={t('cust_edit_phone')}
+                    placeholder={t('cust_edit_phone')}
+                    value={form.phone}
+                    onChange={(e) => setEdit({ ...form, phone: e.target.value })}
+                  />
+                  <Input
+                    aria-label={t('cust_edit_address')}
+                    placeholder={t('cust_edit_address')}
+                    value={form.address}
+                    onChange={(e) => setEdit({ ...form, address: e.target.value })}
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  disabled={!edit || update.isPending}
+                  onClick={() =>
+                    update.mutate(
+                      { id: crm.id, name: form.name, phone: form.phone, address: form.address },
+                      {
+                        onSuccess: () => {
+                          toast.success(t('cust_edit_saved'));
+                          setEdit(null);
+                        },
+                        onError: (e) => toast.error((e as Error).message || t('error_generic')),
+                      },
+                    )
+                  }
+                >
+                  {t('save')}
+                </Button>
+              </>
+            );
+          })()}
+        </div>
 
         <div className="space-y-2">
           <h3 className="text-base font-semibold">{t('hist_title')}</h3>

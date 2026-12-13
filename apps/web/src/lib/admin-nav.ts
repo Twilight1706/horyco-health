@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   Receipt,
   BarChart3,
+  History,
 } from 'lucide-react';
 
 export type BackofficeNavId =
@@ -31,6 +32,7 @@ export type BackofficeNavId =
   | 'staff'
   | 'expenses'
   | 'stats'
+  | 'activity'
   | 'more';
 
 export interface NavItem {
@@ -75,6 +77,13 @@ export const BACKOFFICE_NAV: NavItem[] = [
     href: '/b/stats/',
     labelKey: 'nav_finance',
     icon: BarChart3,
+    roles: [MemberRole.Owner, MemberRole.Manager],
+  },
+  {
+    id: 'activity',
+    href: '/b/activity/',
+    labelKey: 'nav_activity',
+    icon: History,
     roles: [MemberRole.Owner, MemberRole.Manager],
   },
   {

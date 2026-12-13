@@ -6,6 +6,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../common/errors/d
 import { INotifier, NOTIFIER } from '../common/notifications/notifier';
 import { BusinessMembersRepository } from '../businesses/business-members.repository';
 import { BalanceRepository } from './balance/balance.repository';
+import { AuditService } from '../audit/audit.service';
 import { Money } from '../common/money/money';
 import { AnalyticsRepository } from '../analytics/analytics.repository';
 import { BusinessCustomersRepository } from '../businesses/business-customers.repository';
@@ -19,6 +20,7 @@ import {
   ClientTopItemDto,
 } from './dto/client-response.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdateAdminClientDto } from './dto/update-admin-client.dto';
 import { CreateAdminClientDto } from './dto/create-admin-client.dto';
 import { hashPassword } from '../auth/password';
 import { OrderRepository } from '../orders/orders.repository';
@@ -34,6 +36,7 @@ export class ClientsService {
     private readonly orders: OrderRepository,
     private readonly members: BusinessMembersRepository,
     private readonly ledger: BalanceRepository,
+    private readonly audit: AuditService,
     @Optional() @Inject(NOTIFIER) private readonly notifier?: INotifier,
   ) {}
 
@@ -43,7 +46,9 @@ export class ClientsService {
     const client = await this.loadOrThrow(actor.userId);
     const bal = await this.balance.balanceOf(actor.userId, actor.businessId);
     const wallet = await this.wallets.find(actor.businessId, actor.userId);
-    return new ClientResponseDto(client, bal, wallet?.status ?? BusinessCustomerStatus.Active);
+    const status =
+      actor.role !== Role.Client ? BusinessCustomerStatus.Active : (wallet?.status ?? BusinessCustomerStatus.Active);
+    return new ClientResponseDto(client, bal, status);
   }
 
   async updateMyProfile(dto: UpdateProfileDto): Promise<ClientResponseDto> {
@@ -67,7 +72,9 @@ export class ClientsService {
     const saved = await this.clients.save(client);
     const bal = await this.balance.balanceOf(actor.userId, actor.businessId);
     const wallet = await this.wallets.find(actor.businessId, actor.userId);
-    return new ClientResponseDto(saved, bal, wallet?.status ?? BusinessCustomerStatus.Active);
+    const status =
+      actor.role !== Role.Client ? BusinessCustomerStatus.Active : (wallet?.status ?? BusinessCustomerStatus.Active);
+    return new ClientResponseDto(saved, bal, status);
   }
 
   // --- admin ---
@@ -106,6 +113,12 @@ export class ClientsService {
       await this.wallets.ensureExists(actor.businessId, client.id);
     }
 
+    await this.audit.log({
+      action: 'client.create',
+      entityType: 'client',
+      entityId: client.id,
+      summary: `Клиент добавлен: ${client.name}`,
+    });
     const wallet = await this.wallets.find(actor.businessId, client.id);
     const bal = await this.balance.balanceOf(client.id, actor.businessId);
     const spend = await this.analyticsRepo.clientLifetimeSpend(actor.businessId, client.id);
@@ -211,6 +224,49 @@ export class ClientsService {
     return this.ledger.historyWithOrders(actor.businessId, id);
   }
 
+  /** Изменить имя, телефон или адрес клиента (админ). Действие записывается в журнал. */
+  @Transactional()
+  async updateAdmin(id: string, dto: UpdateAdminClientDto): Promise<ClientResponseDto> {
+    const actor = this.actorCtx.getOrThrow();
+    const wallet = await this.wallets.find(actor.businessId, id);
+    if (!wallet) throw new NotFoundError('Клиент не найден');
+    const client = await this.loadOrThrow(id);
+    if (client.isPlatformAdmin && client.id !== actor.userId) {
+      throw new ForbiddenError('Нельзя изменить администратора платформы');
+    }
+    const changes: string[] = [];
+    if (dto.name !== undefined && dto.name.trim() && dto.name.trim() !== client.name) {
+      changes.push(`имя «${client.name}» → «${dto.name.trim()}»`);
+      client.name = dto.name.trim();
+    }
+    if (dto.phone !== undefined) {
+      const normalized = normalizePhone(dto.phone);
+      if (!normalized) throw new ConflictError('Укажите телефон');
+      if (normalized !== client.phone) {
+        await this.assertPhoneAvailable(normalized, client.id);
+        const stub = await this.clients.findPhoneStub(normalized);
+        if (stub && stub.id !== client.id) throw new ConflictError('Этот телефон уже используется');
+        changes.push(`телефон ${client.phone ?? '—'} → ${normalized}`);
+        client.phone = normalized;
+      }
+    }
+    if (dto.address !== undefined && (dto.address.trim() || null) !== (client.address ?? null)) {
+      changes.push('адрес изменён');
+      client.address = dto.address.trim() || null;
+    }
+    const saved = await this.clients.save(client);
+    if (changes.length) {
+      await this.audit.log({
+        action: 'client.update',
+        entityType: 'client',
+        entityId: id,
+        summary: `Изменены данные клиента ${saved.name}: ${changes.join('; ')}`,
+      });
+    }
+    const bal = await this.balance.balanceOf(id, actor.businessId);
+    return new ClientResponseDto(saved, bal, wallet.status);
+  }
+
   /** Одобрить нового клиента (или вернуть заблокированного) — клиент получает уведомление в Telegram. */
   @Transactional()
   async approve(id: string): Promise<ClientResponseDto> {
@@ -220,6 +276,12 @@ export class ClientsService {
     const wasPending = wallet.status !== BusinessCustomerStatus.Active;
     await this.wallets.setStatus(actor.businessId, id, BusinessCustomerStatus.Active);
     const client = await this.loadOrThrow(id);
+    await this.audit.log({
+      action: 'client.approve',
+      entityType: 'client',
+      entityId: id,
+      summary: `Клиент одобрен: ${client.name}`,
+    });
     if (wasPending && client.telegramId && this.notifier) {
       const uz = client.language === 'uz';
       const text = uz
@@ -238,6 +300,12 @@ export class ClientsService {
     const ok = await this.wallets.setStatus(actor.businessId, id, BusinessCustomerStatus.Blocked);
     if (!ok) throw new NotFoundError('Клиент не найден');
     const client = await this.loadOrThrow(id);
+    await this.audit.log({
+      action: 'client.block',
+      entityType: 'client',
+      entityId: id,
+      summary: `Клиент заблокирован: ${client.name}`,
+    });
     const bal = await this.balance.balanceOf(id, actor.businessId);
     return new ClientResponseDto(client, bal, BusinessCustomerStatus.Blocked);
   }
@@ -249,6 +317,13 @@ export class ClientsService {
     const wallet = await this.wallets.find(actor.businessId, id);
     if (!wallet) throw new NotFoundError('Клиент не найден');
     await this.assertCustomerOnly(actor.businessId, id, actor.userId);
+    const doomed = await this.loadOrThrow(id);
+    await this.audit.log({
+      action: 'client.delete',
+      entityType: 'client',
+      entityId: id,
+      summary: `Клиент удалён: ${doomed.name}`,
+    });
     await this.wallets.deleteClientData(actor.businessId, id);
     return { deleted: true };
   }

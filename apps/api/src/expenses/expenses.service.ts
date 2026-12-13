@@ -4,6 +4,7 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { EntityTarget } from 'typeorm';
 import { OrderStatus, Role } from '@eatfit/shared';
 import { ActorContextService } from '../common/cls/actor-context.service';
+import { AuditService } from '../audit/audit.service';
 import { ForbiddenError, NotFoundError } from '../common/errors/domain-error';
 import { Money } from '../common/money/money';
 import { TransactionalRepository } from '../common/database/transactional-repository';
@@ -88,6 +89,7 @@ export class ExpensesService {
     private readonly repo: ExpensesRepository,
     private readonly actorCtx: ActorContextService,
     private readonly businesses: BusinessesRepository,
+    private readonly audit: AuditService,
   ) {}
 
   private async tzOffset(businessId: string): Promise<number> {
@@ -118,6 +120,12 @@ export class ExpensesService {
       note: dto.note?.trim() || null,
       spentOn,
     });
+    await this.audit.log({
+      action: 'expense.create',
+      entityType: 'expense',
+      entityId: e.id,
+      summary: `Расход (${dto.category}): ${dto.amount} сум${dto.note ? ` — ${dto.note}` : ''}`,
+    });
     return new ExpenseResponseDto(e);
   }
 
@@ -137,6 +145,12 @@ export class ExpensesService {
     if (actor.role === Role.Cook && e.createdById !== actor.userId) {
       throw new ForbiddenError('Можно удалять только свои расходы');
     }
+    await this.audit.log({
+      action: 'expense.delete',
+      entityType: 'expense',
+      entityId: e.id,
+      summary: `Расход удалён (${e.category}): ${e.amount.toString()} сум`,
+    });
     await this.repo.remove(e);
     return { deleted: true };
   }

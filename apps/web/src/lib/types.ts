@@ -141,6 +141,7 @@ export interface OrderDto {
   paymentMethod: PaymentMethod;
   createdAt: string;
   customerName?: string | null;
+  createdByName?: string | null;
   customerPhone?: string | null;
   items: OrderItemDto[];
   totalCalories: number | null;

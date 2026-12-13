@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { Role } from '@eatfit/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { UpdateAdminClientDto } from '../dto/update-admin-client.dto';
 import { ClientsService } from '../clients.service';
 import { ClientSearchQueryDto } from '../dto/client-search-query.dto';
 import { CreateAdminClientDto } from '../dto/create-admin-client.dto';
@@ -39,6 +40,12 @@ export class ClientsAdminController {
   async getOrders(@Param('id', ParseUUIDPipe) id: string) {
     const rows = await this.clients.getClientOrders(id, 30);
     return Promise.all(rows.map((o) => this.orders.getAdmin(o.id)));
+  }
+
+  /** Изменить имя / телефон / адрес клиента. */
+  @Put(':id')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAdminClientDto) {
+    return this.clients.updateAdmin(id, dto);
   }
 
   @Get(':id/history')

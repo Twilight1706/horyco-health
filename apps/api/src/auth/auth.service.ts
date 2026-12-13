@@ -103,6 +103,10 @@ export class AuthService {
         ? BusinessCustomerStatus.Active
         : BusinessCustomerStatus.Pending;
     await this.customers.ensureExists(business.id, client.id, startStatus);
+    if (startStatus === BusinessCustomerStatus.Active) {
+      // Раньше мог быть создан как «ожидает» (например, перед принятием приглашения сотрудника).
+      await this.customers.setStatus(business.id, client.id, BusinessCustomerStatus.Active);
+    }
     if (client.isPlatformAdmin) {
       await this.ensurePlatformAdminMembership(client.id, business.id);
     }
@@ -343,7 +347,14 @@ export class AuthService {
   private async issue(client: Client, businessId: string): Promise<AuthResponseDto> {
     const { accessToken, balance } = await this.issueStaff(client, businessId);
     const wallet = await this.customers.find(businessId, client.id);
-    return new AuthResponseDto(accessToken, client, balance, wallet?.status);
+    // Сотрудники и админы платформы не проходят «одобрение клиента».
+    const isStaff = client.isPlatformAdmin || Boolean(await this.members.findActive(businessId, client.id));
+    return new AuthResponseDto(
+      accessToken,
+      client,
+      balance,
+      isStaff ? BusinessCustomerStatus.Active : wallet?.status,
+    );
   }
 
   private async issueStaff(

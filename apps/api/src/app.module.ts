@@ -1,5 +1,6 @@
 import { join } from 'path';
 import { Module } from '@nestjs/common';
+import { AuditModule } from './audit/audit.module';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ServeStaticModule } from '@nestjs/serve-static';
@@ -22,6 +23,7 @@ import { APP_GUARD } from '@nestjs/core';
 
 @Module({
   imports: [
+    AuditModule,
     ConfigModule.forRoot({
       isGlobal: true,
       // .env лежит в корне монорепо; cwd при запуске — apps/api (nest start / node dist).

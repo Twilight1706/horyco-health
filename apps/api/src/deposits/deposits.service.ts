@@ -10,6 +10,7 @@ import {
 } from '@eatfit/shared';
 import { ActorContextService } from '../common/cls/actor-context.service';
 import { NotFoundError } from '../common/errors/domain-error';
+import { AuditService } from '../audit/audit.service';
 import { Money } from '../common/money/money';
 import { INotifier, NOTIFIER, NotifyGroup } from '../common/notifications/notifier';
 import { ClientRepository } from '../clients/clients.repository';
@@ -40,6 +41,7 @@ export class DepositsService {
     private readonly clients: ClientRepository,
     private readonly balance: BalanceService,
     private readonly actorCtx: ActorContextService,
+    private readonly audit: AuditService,
     @Optional() @Inject(NOTIFIER) private readonly notifier?: INotifier,
   ) {}
 
@@ -82,6 +84,13 @@ export class DepositsService {
       amount,
       adminTelegramId: admin.telegramId || null,
     });
+    await this.audit.log({
+      action: 'balance.deposit',
+      entityType: 'client',
+      entityId: target.id,
+      summary: `Пополнение ${target.name}: +${amount.toString()} сум (баланс ${newBalance.toString()})`,
+      details: { amount: amount.toString(), balance: newBalance.toString() },
+    });
 
     return {
       result: { deposit: new DepositResponseDto(deposit), balance: newBalance.toString() },
@@ -114,6 +123,13 @@ export class DepositsService {
     if (!applied) {
       return { balance: newBalance.toString() };
     }
+    await this.audit.log({
+      action: 'balance.withdraw',
+      entityType: 'client',
+      entityId: target.id,
+      summary: `Списание у ${target.name}: −${amount.toString()} сум (баланс ${newBalance.toString()})`,
+      details: { amount: amount.toString(), balance: newBalance.toString() },
+    });
 
     return {
       balance: newBalance.toString(),

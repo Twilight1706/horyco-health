@@ -201,6 +201,7 @@ export class ClientUpdate {
     member.status = MemberStatus.Active;
     member.inviteToken = null;
     await this.members.save(member);
+    await this.customers.setStatus(businessId, client.id, BusinessCustomerStatus.Active);
     this.actorCtx.set(extractActorFromClient(client, businessId, telegramId, member));
     await ctx.reply(t(lang, 'staff_invite_accepted'));
     await this.ui.showMainMenu(ctx, client);
@@ -223,12 +224,17 @@ export class ClientUpdate {
 
     const session = this.state.getSession(telegramId);
     if (session?.flow === 'register' && session.step === 'language') {
+      // Имя из Telegram — только подсказка; спрашиваем у клиента его настоящее имя.
       this.syncNameFromTelegram(client, from);
       await this.clients.save(client);
       invalidateActorCache(this.actorCtx.getBusinessIdOrThrow(), telegramId);
-      this.state.updateSession(telegramId, { step: 'phone' });
+      this.state.updateSession(telegramId, { step: 'full_name' });
       await ctx.reply(t(lang, 'language_set'));
-      await ctx.reply(t(lang, 'ask_phone'), shareContactKeyboard(lang));
+      const suggested = client.name?.trim();
+      await ctx.reply(
+        t(lang, 'profile_ask_name'),
+        suggested ? Markup.keyboard([[suggested]]).oneTime().resize() : Markup.removeKeyboard(),
+      );
       return;
     }
     // Смена языка вне регистрации
@@ -651,12 +657,13 @@ export class ClientUpdate {
         await ctx.reply(t(lang, 'choose_language'), languageKeyboard());
         return;
       case 'full_name': {
-        // Legacy session — сохраняем введённое имя или профиль Telegram.
-        if (text.trim()) {
-          client.name = text.replace(/\s+/g, ' ');
-        } else {
-          this.syncNameFromTelegram(client, from);
+        // Имя клиента (подсказка — имя из Telegram одной кнопкой); минимум 2 символа.
+        const typed = text.replace(/\s+/g, ' ').trim();
+        if (typed.length < 2) {
+          await ctx.reply(t(lang, 'profile_ask_name'));
+          return;
         }
+        client.name = typed.slice(0, 80);
         await this.clients.save(client);
         invalidateActorCache(this.actorCtx.getBusinessIdOrThrow(), from.id);
         this.state.updateSession(from.id, { step: 'phone' });

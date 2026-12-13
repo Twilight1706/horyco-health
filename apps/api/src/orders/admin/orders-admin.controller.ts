@@ -20,13 +20,13 @@ export class OrdersAdminController {
     return this.orders.createAdminOrders(dto);
   }
 
-  @Roles(Role.Admin)
+  @Roles(Role.Admin, Role.Cook, Role.Courier)
   @Get()
   list(@Query() query: OrderQueryDto) {
     return this.orders.listAll(query.status);
   }
 
-  @Roles(Role.Admin)
+  @Roles(Role.Admin, Role.Cook, Role.Courier)
   @Get(':id')
   getOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.orders.getAdmin(id);
