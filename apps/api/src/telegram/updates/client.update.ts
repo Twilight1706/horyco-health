@@ -22,6 +22,7 @@ import { MemberStatus } from '@eatfit/shared';
 import { TariffsService } from '../../tariffs/tariffs.service';
 import { INotifier, NOTIFIER, NotifyGroup } from '../../common/notifications/notifier';
 import { formatTariffs } from '../tariffs-format';
+import { transferInviteIdentity } from '../staff-invite.util';
 import { CartService } from '../../orders/cart/cart.service';
 import { OrdersService } from '../../orders/orders.service';
 import { CartResponseDto } from '../../orders/cart/dto/cart-response.dto';
@@ -195,6 +196,12 @@ export class ClientUpdate {
       if (invited?.telegramId && invited.telegramId !== telegramId) {
         await ctx.reply(t(lang, 'staff_invite_wrong_account'));
         return;
+      }
+      // Телефон и имя из приглашения переходят на настоящий Telegram-аккаунт сотрудника.
+      if (invited && transferInviteIdentity(invited, client)) {
+        await this.clients.save(invited);
+        await this.clients.save(client);
+        invalidateActorCache(businessId, telegramId);
       }
       member.clientId = client.id;
     }
